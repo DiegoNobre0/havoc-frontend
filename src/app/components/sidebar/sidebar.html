@@ -7,6 +7,7 @@
     }
   </div>
 
+  @if (authService.currentUser()?.role !== 'OPERADOR') {
   <div class="menu-section">
     @if (!isCollapsed()) {
       <span class="section-title">Visão Geral</span>
@@ -20,6 +21,7 @@
       </a>
     </nav>
   </div>
+  }
 
   <div class="menu-section">
     @if (!isCollapsed()) {
@@ -35,19 +37,38 @@
         </a>
       }
 
+      @if (authService.currentUser()?.role !== 'OPERADOR') {
       <a routerLink="/loja" target="_blank" class="menu-item highlight-store">
         <lucide-icon name="shopping-bag" class="sidebar-icon text-yellow"></lucide-icon>
         @if (!isCollapsed()) {
           <span class="label">Loja & Checkout</span>
         }
       </a>
+      }
 
       <a routerLink="/orders" routerLinkActive="active" class="menu-item">
         <lucide-icon name="trello" class="sidebar-icon"></lucide-icon>
         @if (!isCollapsed()) {
-          <span class="label">Fila de Pedidos</span>
+          <span class="label">Kanban de Pedidos</span>
         }
       </a>
+
+      @if (authService.currentUser()?.role !== 'OPERADOR') {
+      <a routerLink="/customers" routerLinkActive="active" class="menu-item">
+        <lucide-icon name="users" class="sidebar-icon"></lucide-icon>
+        @if (!isCollapsed()) {
+          <span class="label">Clientes</span>
+        }
+      </a>
+
+      @if (authService.currentUser()?.role !== 'VISUALIZADOR') {
+        <a routerLink="/exchanges" routerLinkActive="active" class="menu-item">
+          <lucide-icon name="rotate-ccw" class="sidebar-icon"></lucide-icon>
+          @if (!isCollapsed()) {
+            <span class="label">Trocas</span>
+          }
+        </a>
+      }
 
       @if (authService.currentUser()?.role !== 'VISUALIZADOR') {
         <a routerLink="/fiscal/documents" routerLinkActive="active" class="menu-item">
@@ -88,6 +109,7 @@
           </div>
         }
       </div>
+      }
 
       <a routerLink="/whatsapp" routerLinkActive="active" class="menu-item">
         <lucide-icon name="message-square" class="sidebar-icon"></lucide-icon>
@@ -98,6 +120,7 @@
     </nav>
   </div>
 
+  @if (authService.currentUser()?.role !== 'OPERADOR') {
   <div class="menu-section">
     @if (!isCollapsed()) {
       <span class="section-title">Sistema</span>
@@ -111,6 +134,7 @@
       </a>
     </nav>
   </div>
+  }
 
   <div class="spacer"></div>
 

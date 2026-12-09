@@ -8,6 +8,8 @@ import { environment } from '../environments/environment';
 export interface DashboardSummary {
   ordersToday: number;
   revenueToday: number;
+  paymentFeesToday?: number;
+  netRevenueToday?: number;
   pendingOrders: number;
   newCustomers: number;
 }

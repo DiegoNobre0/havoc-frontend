@@ -17,7 +17,7 @@ import {
   StorefrontService,
 } from '../../services/storefront.service';
 import { PaginationMeta, StorefrontCategory, StorefrontItem, StorefrontItemType } from '../../models/storefront.models';
-import { Subject, catchError, debounceTime, finalize, of, switchMap } from 'rxjs';
+import { Subject, catchError, debounceTime, finalize, merge, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SupplementConsultantComponent } from '../../components/supplement-consultant/supplement-consultant';
 import { buildStoreWhatsAppUrl } from './checkout-whatsapp';
@@ -37,6 +37,7 @@ interface StoredCheckoutSession {
 }
 
 const CHECKOUT_SESSION_KEY = 'havoc-storefront-checkout';
+const SAVED_CUSTOMER_KEY = 'havoc-storefront-customer';
 const CUSTOM_SHIPPING_COST = 15;
 
 @Component({
@@ -95,25 +96,9 @@ export class CheckoutComponent implements OnInit {
   readonly cart = this.cartService.items;
   readonly cartCount = this.cartService.count;
   readonly subtotal = this.cartService.subtotal;
-  readonly FREE_SHIPPING_THRESHOLD = 300;
-  readonly FREE_SHIPPING_MAX_REGION_COST = 15;
   isCartDrawerOpen = signal<boolean>(false);
   isMenuDrawerOpen = signal<boolean>(false);
   isSearchBarOpen = signal<boolean>(false);
-
-  hasFreeShipping = computed(() => this.subtotal() >= this.FREE_SHIPPING_THRESHOLD);
-  freeShippingRemaining = computed(() => Math.max(0, this.FREE_SHIPPING_THRESHOLD - this.subtotal()));
-  freeShippingProgress = computed(() =>
-    Math.min(100, (this.subtotal() / this.FREE_SHIPPING_THRESHOLD) * 100),
-  );
-  isFreeShippingEligibleRegion = computed(() => {
-    const region = this.selectedShippingRegion();
-    return Boolean(
-      region &&
-        !this.isCustomNeighborhood() &&
-        Number(region.price) <= this.FREE_SHIPPING_MAX_REGION_COST,
-    );
-  });
   crossSellItems = computed<StorefrontItem[]>(() => {
     const inCartKeys = new Set(this.cart().map((entry) => `${entry.type}:${entry.id}`));
     const seen = new Set<string>();
@@ -142,6 +127,8 @@ export class CheckoutComponent implements OnInit {
   currentStep = signal<1 | 2 | 3>(1); // 1 = Escolha, 2 = Dados & Entrega, 3 = Pagamento
   isSubmitting = signal<boolean>(false);
   isOrderCompleted = signal<boolean>(false);
+  saveCustomerData = signal<boolean>(false);
+  customerAutoFilled = signal<boolean>(false);
   completedOrder = signal<CompletedOrder | null>(null);
   completedPayment = signal<CheckoutPayment | null>(null);
   checkoutStatus = signal<CheckoutStatusResponse | null>(null);
@@ -193,7 +180,6 @@ export class CheckoutComponent implements OnInit {
 
   effectiveShipping = computed(() => {
     if (this.deliveryMethod() === 'PICKUP') return 0;
-    if (this.hasFreeShipping() && this.isFreeShippingEligibleRegion()) return 0;
     return this.shippingCost();
   });
 
@@ -224,6 +210,8 @@ export class CheckoutComponent implements OnInit {
     this.page.set(Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1);
     if (params.get('cart') === 'open') this.isCartDrawerOpen.set(true);
     if (params.get('step') === '2' && this.cart().length > 0) this.currentStep.set(2);
+    this.restoreSavedCustomer();
+    this.setupCustomerAutoFill();
     this.restoreCheckoutSession();
     this.handlePaymentReturn(
       params.get('payment') ?? params.get('status') ?? params.get('collection_status'),
@@ -587,6 +575,7 @@ export class CheckoutComponent implements OnInit {
         cpf: cust.cpf,
         email: cust.email.trim() || undefined,
         notes: cust.notes.trim() || undefined,
+        saveData: this.saveCustomerData(),
       },
       items: this.cart().map((item) => ({
         type: item.type,
@@ -624,6 +613,7 @@ export class CheckoutComponent implements OnInit {
   }
 
   private finishOrderSuccess(response: CreateCheckoutResponse): void {
+    this.persistSavedCustomerPreference();
     this.completedOrder.set(response.order);
     this.completedPayment.set(response.payment);
     this.isOrderCompleted.set(true);
@@ -689,6 +679,114 @@ export class CheckoutComponent implements OnInit {
       return;
     }
     this.checkPaymentStatus(session.orderId, session.token, true, session.providerPaymentId);
+  }
+
+  toggleSaveCustomerData(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.saveCustomerData.set(Boolean(target?.checked));
+  }
+
+  private restoreSavedCustomer(): void {
+    try {
+      const raw = localStorage.getItem(SAVED_CUSTOMER_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        customer?: Partial<{ name: string; phone: string; cpf: string; email: string }>;
+        address?: Partial<{
+          street: string;
+          number: string;
+          complement: string;
+          neighborhood: string;
+          city: string;
+          state: string;
+          reference: string;
+        }>;
+      };
+      if (!saved.customer?.name && !saved.customer?.phone) return;
+      this.customerForm.patchValue(saved.customer, { emitEvent: false });
+      if (saved.address) {
+        this.addressForm.patchValue(saved.address, { emitEvent: false });
+      }
+      this.saveCustomerData.set(true);
+      this.customerAutoFilled.set(true);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private persistSavedCustomerPreference(): void {
+    try {
+      if (!this.saveCustomerData()) {
+        localStorage.removeItem(SAVED_CUSTOMER_KEY);
+        return;
+      }
+      const customer = this.customerForm.getRawValue();
+      const address = this.addressForm.getRawValue();
+      localStorage.setItem(
+        SAVED_CUSTOMER_KEY,
+        JSON.stringify({
+          customer: {
+            name: customer.name.trim(),
+            phone: customer.phone,
+            cpf: customer.cpf,
+            email: customer.email.trim(),
+          },
+          address,
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private setupCustomerAutoFill(): void {
+    let lastLookupKey = '';
+    merge(
+      this.customerForm.controls.phone.valueChanges,
+      this.customerForm.controls.cpf.valueChanges,
+    )
+      .pipe(
+        debounceTime(400),
+        switchMap(() => {
+          const phoneDigits = this.customerForm.controls.phone.value.replace(/\D/g, '');
+          const cpfDigits = this.customerForm.controls.cpf.value.replace(/\D/g, '');
+          if (phoneDigits.length < 10 || cpfDigits.length !== 11) {
+            return of(null);
+          }
+          const key = `${phoneDigits}:${cpfDigits}`;
+          if (key === lastLookupKey) return of(null);
+          lastLookupKey = key;
+          return this.storefrontService
+            .lookupCustomer(phoneDigits, cpfDigits)
+            .pipe(catchError(() => of(null)));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        if (!result?.found || !result.customer) return;
+        const found = result.customer;
+        this.customerForm.patchValue(
+          {
+            name: found.name || this.customerForm.controls.name.value,
+            email: found.email || this.customerForm.controls.email.value,
+          },
+          { emitEvent: false },
+        );
+        this.addressForm.patchValue(
+          {
+            ...(found.street ? { street: found.street } : {}),
+            ...(found.number ? { number: found.number } : {}),
+            ...(found.complement ? { complement: found.complement } : {}),
+            ...(found.neighborhood ? { neighborhood: found.neighborhood } : {}),
+            ...(found.city ? { city: found.city } : {}),
+            ...(found.state ? { state: found.state } : {}),
+            ...(found.reference ? { reference: found.reference } : {}),
+          },
+          { emitEvent: false },
+        );
+        this.saveCustomerData.set(true);
+        this.customerAutoFilled.set(true);
+      });
   }
 
   private saveCheckoutSession(checkout: CreateCheckoutResponse): void {

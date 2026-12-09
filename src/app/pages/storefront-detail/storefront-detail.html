@@ -1,23 +1,30 @@
 <div class="detail-page">
   <div class="top-promo-bar">
-    <span class="top-promo-badge">FRETE GRÁTIS</span>
-    <span class="top-promo-text">Acima de R$ 300 em Camaçari Sede (frete até R$ 15) · Entrega Expressa</span>
+    <span class="top-promo-badge">DELIVERY</span>
+    <span class="top-promo-text">Delivery para Camaçari Sede e Região · Entrega Rápida</span>
   </div>
 
   <header class="detail-header">
     <div class="detail-header-container">
       <a class="brand-area" routerLink="/loja">
-        <img src="/HavocV1.png" alt="Havoc Suplementos">
+        <img src="/HavocV1.png" alt="Havoc Suplementos" />
         <div><strong>HAVOC</strong><span>SUPLEMENTOS</span></div>
       </a>
-      <a class="cart-link" routerLink="/loja" [queryParams]="{ cart: 'open' }" aria-label="Abrir carrinho">
+      <a
+        class="cart-link"
+        routerLink="/loja"
+        [queryParams]="{ cart: 'open' }"
+        aria-label="Sacola de compras"
+      >
         <span class="cart-icon-wrap">
           <lucide-icon name="shopping-bag"></lucide-icon>
-          @if (cart.count() > 0) { <b>{{ cart.count() }}</b> }
+          @if (cart.count() > 0) {
+            <b>{{ cart.count() }}</b>
+          }
         </span>
         <span class="cart-info">
           <small>Sacola</small>
-          <strong>R${{ cart.subtotal() | number:'1.2-2' }}</strong>
+          <strong>R${{ cart.subtotal() | number: '1.2-2' }}</strong>
         </span>
       </a>
     </div>
@@ -26,17 +33,26 @@
   <main>
     <nav class="breadcrumb" aria-label="Navegação estrutural">
       <a routerLink="/loja"><lucide-icon name="chevron-left"></lucide-icon> Voltar à loja</a>
-      @if (item(); as currentItem) { <span>/</span><span>{{ currentItem.type === 'kit' ? 'Kits' : 'Produtos' }}</span><span>/</span><span>{{ currentItem.name }}</span> }
+      @if (item(); as currentItem) {
+        <span>/</span><span>{{ currentItem.type === 'kit' ? 'Kits' : 'Produtos' }}</span
+        ><span>/</span><span>{{ currentItem.name }}</span>
+      }
     </nav>
 
     @if (loading()) {
-      <div class="detail-skeleton"><div></div><section><i></i><i></i><i></i><i></i></section></div>
+      <div class="detail-skeleton">
+        <div></div>
+        <section><i></i><i></i><i></i><i></i></section>
+      </div>
     } @else if (error()) {
       <div class="detail-state">
         <lucide-icon name="alert-triangle"></lucide-icon>
         <h1>Item não encontrado</h1>
         <p>O item pode ter sido removido ou está temporariamente indisponível.</p>
-        <div><button type="button" class="primary-button" (click)="load()">Tentar novamente</button><a class="secondary-button" routerLink="/loja">Ver catálogo</a></div>
+        <div>
+          <button type="button" class="primary-button" (click)="load()">Tentar novamente</button
+          ><a class="secondary-button" routerLink="/loja">Ver catálogo</a>
+        </div>
       </div>
     } @else if (item(); as currentItem) {
       <article class="product-detail">
@@ -44,47 +60,90 @@
           @if (discountPercent(); as pct) {
             <span class="discount-badge">-{{ pct }}%</span>
           } @else {
-            <span class="type-badge">{{ currentItem.type === 'kit' ? 'KIT HAVOC' : (currentItem.categories[0]?.name || 'PRODUTO') }}</span>
+            <span class="type-badge">{{
+              currentItem.type === 'kit'
+                ? 'KIT HAVOC'
+                : currentItem.categories[0]?.name || 'PRODUTO'
+            }}</span>
           }
 
           @if (currentItem.type === 'product' && currentItem.sizeLabel) {
             <span class="size-badge">{{ currentItem.sizeLabel }}</span>
           }
 
-          @if (currentItem.imageUrl) { <img [src]="currentItem.imageUrl" [alt]="currentItem.name"> }
-          @else { <lucide-icon [name]="currentItem.type === 'kit' ? 'gift' : 'package'" class="image-placeholder"></lucide-icon> }
+          @if (currentItem.imageUrl) {
+            <img [src]="currentItem.imageUrl" [alt]="currentItem.name" />
+          } @else {
+            <lucide-icon
+              [name]="currentItem.type === 'kit' ? 'gift' : 'package'"
+              class="image-placeholder"
+            ></lucide-icon>
+          }
         </div>
 
         <div class="detail-content">
           <div class="status-row">
-            <span class="availability" [class.unavailable]="!currentItem.available">{{ currentItem.available ? 'Pronta entrega' : 'Indisponível' }}</span>
-            @if (currentItem.type === 'product' && currentItem.sku) { <span class="sku">SKU {{ currentItem.sku }}</span> }
+            <span class="availability" [class.unavailable]="!currentItem.available">{{
+              currentItem.available ? 'Pronta entrega' : 'Indisponível'
+            }}</span>
+            @if (currentItem.type === 'product' && currentItem.sku) {
+              <span class="sku">SKU {{ currentItem.sku }}</span>
+            }
           </div>
 
-          @if (currentItem.type === 'product' && (currentItem.brand || currentItem.sizeLabel || currentItem.flavor)) {
+          @if (
+            currentItem.type === 'product' &&
+            (currentItem.brand || currentItem.sizeLabel || currentItem.flavor)
+          ) {
             <div class="attribute-pills">
-              @if (currentItem.brand) { <span class="attr-pill attr-pill--brand">{{ currentItem.brand }}</span> }
-              @if (currentItem.flavor) { <span class="attr-pill">Sabor: {{ currentItem.flavor }}</span> }
-              @if (currentItem.sizeLabel) { <span class="attr-pill">Peso/Tam.: {{ currentItem.sizeLabel }}</span> }
+              @if (currentItem.brand) {
+                <span class="attr-pill attr-pill--brand">{{ currentItem.brand }}</span>
+              }
+              @if (currentItem.flavor) {
+                <span class="attr-pill">Sabor: {{ currentItem.flavor }}</span>
+              }
+              @if (currentItem.sizeLabel) {
+                <span class="attr-pill">Peso/Tam.: {{ currentItem.sizeLabel }}</span>
+              }
             </div>
           }
 
           <h1>{{ currentItem.name }}</h1>
 
           @if (currentItem.categories.length) {
-            <div class="category-list">@for (category of currentItem.categories; track category.id) { <span>{{ category.name }}</span> }</div>
+            <div class="category-list">
+              @for (category of currentItem.categories; track category.id) {
+                <span>{{ category.name }}</span>
+              }
+            </div>
           }
 
-          <p class="description">{{ currentItem.description || 'Produto selecionado para elevar sua performance com qualidade e procedência.' }}</p>
+          <p class="description">
+            {{
+              currentItem.description ||
+                'Produto selecionado para elevar sua performance com qualidade e procedência.'
+            }}
+          </p>
 
           @if (currentItem.type === 'kit' && currentItem.items?.length) {
             <section class="kit-components">
               <h2>O que vem neste kit</h2>
               @for (component of currentItem.items; track component.product.id) {
                 <div class="component-row">
-                  <div class="component-image">@if (component.product.imageUrl) { <img [src]="component.product.imageUrl" [alt]="component.product.name"> } @else { <lucide-icon name="package"></lucide-icon> }</div>
-                  <div><strong>{{ component.product.name }}</strong><span>{{ component.quantity }}x {{ component.product.unit }}</span></div>
-                  <span [class.component-unavailable]="!component.product.available">{{ component.product.available ? 'Disponível' : 'Sem estoque' }}</span>
+                  <div class="component-image">
+                    @if (component.product.imageUrl) {
+                      <img [src]="component.product.imageUrl" [alt]="component.product.name" />
+                    } @else {
+                      <lucide-icon name="package"></lucide-icon>
+                    }
+                  </div>
+                  <div>
+                    <strong>{{ component.product.name }}</strong
+                    ><span>{{ component.quantity }}x {{ component.product.unit }}</span>
+                  </div>
+                  <span [class.component-unavailable]="!component.product.available">{{
+                    component.product.available ? 'Disponível' : 'Sem estoque'
+                  }}</span>
                 </div>
               }
             </section>
@@ -92,18 +151,51 @@
 
           <div class="purchase-panel">
             @if (compareAtPrice(); as oldPrice) {
-              <del class="original-price">De R$ {{ oldPrice | number:'1.2-2' }}</del>
+              <del class="original-price">De R$ {{ oldPrice | number: '1.2-2' }}</del>
             }
-            <div class="main-price"><small>R$</small>{{ currentItem.price | number:'1.2-2' }}</div>
+            <div class="main-price"><small>R$</small>{{ currentItem.price | number: '1.2-2' }}</div>
             <span class="shipping-highlight">
               <lucide-icon name="truck"></lucide-icon>
-              Frete grátis a partir de R$ 300 em Camaçari Sede (frete até R$ 15) · Retirada grátis em 30 min
+              Delivery para Camaçari Sede e Região · Retirada na loja em até 30 min
             </span>
             <div class="purchase-actions">
-              <div class="quantity-control"><button type="button" (click)="changeQuantity(-1)" [disabled]="quantity() === 1" aria-label="Diminuir"><lucide-icon name="minus"></lucide-icon></button><span>{{ quantity() }}</span><button type="button" (click)="changeQuantity(1)" aria-label="Aumentar"><lucide-icon name="plus"></lucide-icon></button></div>
-              <button type="button" class="primary-button" (click)="addToCart()" [disabled]="!currentItem.available"><lucide-icon [name]="added() ? 'check' : 'shopping-bag'"></lucide-icon>{{ !currentItem.available ? 'INDISPONÍVEL' : added() ? 'ADICIONADO' : 'ADICIONAR À SACOLA' }}</button>
+              <div class="quantity-control">
+                <button
+                  type="button"
+                  (click)="changeQuantity(-1)"
+                  [disabled]="quantity() === 1"
+                  aria-label="Diminuir"
+                >
+                  <lucide-icon name="minus"></lucide-icon></button
+                ><span>{{ quantity() }}</span
+                ><button type="button" (click)="changeQuantity(1)" aria-label="Aumentar">
+                  <lucide-icon name="plus"></lucide-icon>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="primary-button"
+                (click)="addToCart()"
+                [disabled]="!currentItem.available"
+              >
+                <lucide-icon [name]="added() ? 'check' : 'shopping-bag'"></lucide-icon
+                >{{
+                  !currentItem.available
+                    ? 'INDISPONÍVEL'
+                    : added()
+                      ? 'ADICIONADO'
+                      : 'ADICIONAR À SACOLA'
+                }}
+              </button>
             </div>
-            <button type="button" class="checkout-button" (click)="addToCart(true)" [disabled]="!currentItem.available">COMPRAR AGORA <lucide-icon name="arrow-right"></lucide-icon></button>
+            <button
+              type="button"
+              class="checkout-button"
+              (click)="addToCart(true)"
+              [disabled]="!currentItem.available"
+            >
+              COMPRAR AGORA <lucide-icon name="arrow-right"></lucide-icon>
+            </button>
           </div>
         </div>
       </article>
@@ -113,8 +205,10 @@
           <header class="supplement-facts__header">
             <div>
               <span class="supplement-facts__eyebrow">RÓTULO &amp; FICHA TÉCNICA</span>
-              <h2 id="supplement-facts-title">INFORMAÇÕES OFICIAIS DO SUPLEMENTO</h2>
-              @if (facts.manufacturer) { <p>{{ facts.manufacturer }}</p> }
+              <h2 id="supplement-facts-title">INFORMAÇÕES NUTRICIONAIS &amp; MODO DE USO</h2>
+              @if (facts.manufacturer) {
+                <p>{{ facts.manufacturer }}</p>
+              }
             </div>
             @if (facts.source.url) {
               <a [href]="facts.source.url" target="_blank" rel="noopener noreferrer">
@@ -129,33 +223,54 @@
               <details class="fact-accordion" open>
                 <summary>
                   <span><lucide-icon name="clipboard-list"></lucide-icon> TABELA NUTRICIONAL</span>
-                  @if (facts.servingSize) { <small>Porção de {{ facts.servingSize }}</small> }
+                  @if (facts.servingSize) {
+                    <small>Porção de {{ facts.servingSize }}</small>
+                  }
                 </summary>
                 <div class="fact-accordion__body">
                   <div class="nutrition-table-wrap">
                     <table class="nutrition-table">
-                      <thead><tr><th scope="col">Nutriente</th><th scope="col">Quantidade</th><th scope="col">%VD*</th></tr></thead>
+                      <thead>
+                        <tr>
+                          <th scope="col">Nutriente</th>
+                          <th scope="col">Quantidade</th>
+                          <th scope="col">%VD*</th>
+                        </tr>
+                      </thead>
                       <tbody>
                         @for (row of facts.nutritionFacts; track row.name) {
-                          <tr><th scope="row">{{ row.name }}</th><td>{{ row.amount }}</td><td>{{ row.dailyValue || '—' }}</td></tr>
+                          <tr>
+                            <th scope="row">{{ row.name }}</th>
+                            <td>{{ row.amount }}</td>
+                            <td>{{ row.dailyValue || '—' }}</td>
+                          </tr>
                         }
                       </tbody>
                     </table>
-                    <p class="nutrition-table__note">* Percentual de valores diários. “—” indica valor diário não informado na fonte.</p>
+                    <p class="nutrition-table__note">
+                      * Percentual de valores diários. “—” indica valor diário não informado na
+                      fonte.
+                    </p>
                   </div>
                 </div>
               </details>
             }
 
             @if (facts.usageInstructions || facts.servingSize || facts.servingsPerContainer) {
-              <details class="fact-accordion">
+              <details class="fact-accordion" open>
                 <summary>
                   <span><lucide-icon name="scale"></lucide-icon> MODO DE USO &amp; RENDIMENTO</span>
                 </summary>
                 <div class="fact-accordion__body">
-                  @if (facts.servingSize) { <p><strong>Porção:</strong> {{ facts.servingSize }}</p> }
-                  @if (facts.servingsPerContainer) { <p><strong>Rendimento:</strong> {{ facts.servingsPerContainer }}</p> }
-                  @if (facts.usageInstructions) { <p>{{ facts.usageInstructions }}</p> }
+                  @if (facts.servingSize) {
+                    <p><strong>Porção:</strong> {{ facts.servingSize }}</p>
+                  }
+                  @if (facts.servingsPerContainer) {
+                    <p><strong>Rendimento:</strong> {{ facts.servingsPerContainer }}</p>
+                  }
+                  @if (facts.usageInstructions) {
+                    <p>{{ facts.usageInstructions }}</p>
+                  }
                 </div>
               </details>
             }
@@ -163,11 +278,19 @@
             @if (facts.ingredients || facts.allergenStatement) {
               <details class="fact-accordion">
                 <summary>
-                  <span><lucide-icon name="list"></lucide-icon> INGREDIENTES &amp; ALERGÊNICOS</span>
+                  <span
+                    ><lucide-icon name="list"></lucide-icon> INGREDIENTES &amp; ALERGÊNICOS</span
+                  >
                 </summary>
                 <div class="fact-accordion__body">
-                  @if (facts.ingredients) { <p><strong>Ingredientes:</strong> {{ facts.ingredients }}</p> }
-                  @if (facts.allergenStatement) { <p class="allergen-note"><strong>Alérgicos:</strong> {{ facts.allergenStatement }}</p> }
+                  @if (facts.ingredients) {
+                    <p><strong>Ingredientes:</strong> {{ facts.ingredients }}</p>
+                  }
+                  @if (facts.allergenStatement) {
+                    <p class="allergen-note">
+                      <strong>Alérgicos:</strong> {{ facts.allergenStatement }}
+                    </p>
+                  }
                 </div>
               </details>
             }
@@ -175,10 +298,14 @@
             @if (facts.warnings.length) {
               <details class="fact-accordion">
                 <summary>
-                  <span><lucide-icon name="triangle-alert"></lucide-icon> ADVERTÊNCIAS</span>
+                  <span><lucide-icon name="alert-triangle"></lucide-icon> ADVERTÊNCIAS</span>
                 </summary>
                 <div class="fact-accordion__body">
-                  <ul>@for (warning of facts.warnings; track warning) { <li>{{ warning }}</li> }</ul>
+                  <ul>
+                    @for (warning of facts.warnings; track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
                 </div>
               </details>
             }

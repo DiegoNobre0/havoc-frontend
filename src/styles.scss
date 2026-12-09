@@ -499,13 +499,15 @@ input[type='number'] {
   resize: vertical;
 }
 
-.ui-input-prefix {
+.ui-input-prefix,
+.input-prefix {
   position: relative;
   display: flex;
   align-items: center;
   width: 100%;
 
-  .ui-input-prefix__symbol {
+  .ui-input-prefix__symbol,
+  .input-prefix__symbol {
     position: absolute;
     left: 14px;
     font-size: 0.875rem;
@@ -515,7 +517,10 @@ input[type='number'] {
     z-index: 1;
   }
 
-  .ui-input {
+  .ui-input,
+  .nexora-input,
+  .input-prefix__input {
+    width: 100%;
     padding-left: 42px;
   }
 }

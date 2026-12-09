@@ -72,6 +72,28 @@
               },
               "outputHashing": "all"
             },
+            "qa": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/environments/environment.ts",
+                  "with": "src/app/environments/environment.qa.ts"
+                }
+              ]
+            },
+            "local": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/environments/environment.ts",
+                  "with": "src/app/environments/environment.local.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -88,6 +110,14 @@
             },
             "development": {
               "buildTarget": "havoc-frontend:build:development"
+            },
+            "qa": {
+              "buildTarget": "havoc-frontend:build:qa",
+              "port": 4201
+            },
+            "local": {
+              "buildTarget": "havoc-frontend:build:local",
+              "port": 4202
             }
           },
           "defaultConfiguration": "development"

@@ -1,0 +1,303 @@
+<div class="customers-page">
+  <header class="page-header">
+    <div>
+      <h1 class="ui-heading-xl">Clientes</h1>
+      <p class="ui-body-sm">Base unificada de clientes da Loja Online e do PDV com histórico de compras.</p>
+    </div>
+    @if (canEdit()) {
+      <button type="button" class="ui-btn ui-btn--primary" (click)="openCreateModal()">
+        <lucide-icon name="user-plus"></lucide-icon>
+        Novo Cliente
+      </button>
+    }
+  </header>
+
+  <section class="toolbar ui-card">
+    <div class="search-wrap">
+      <lucide-icon name="search" class="search-icon"></lucide-icon>
+      <input
+        type="search"
+        class="ui-input search-input"
+        [formControl]="searchControl"
+        placeholder="Buscar por nome, telefone, CPF ou e-mail..."
+      />
+    </div>
+    <span class="total-pill">{{ totalItems() }} cliente(s)</span>
+  </section>
+
+  <section class="table-card ui-card">
+    @if (isLoading()) {
+      <div class="state-box">
+        <lucide-icon name="loader-circle" class="spin"></lucide-icon>
+        <span>Carregando clientes...</span>
+      </div>
+    } @else if (customers().length === 0) {
+      <div class="state-box">
+        <lucide-icon name="users"></lucide-icon>
+        <strong>Nenhum cliente encontrado</strong>
+        <p>Cadastre manualmente ou realize uma venda no PDV/Loja informando telefone ou CPF.</p>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="ui-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Telefone / CPF</th>
+              <th>Localidade</th>
+              <th class="align-center">Compras</th>
+              <th class="align-right">Total gasto</th>
+              <th class="align-right">Crédito</th>
+              <th class="align-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (customer of customers(); track customer.id) {
+              <tr>
+                <td>
+                  <strong class="customer-name">{{ customer.name }}</strong>
+                  @if (customer.email) {
+                    <small class="customer-sub">{{ customer.email }}</small>
+                  }
+                </td>
+                <td>
+                  <span>{{ formatPhone(customer.phone) }}</span>
+                  <small class="customer-sub">CPF: {{ formatCpf(customer.cpf) }}</small>
+                </td>
+                <td>
+                  <span>{{ customer.neighborhood || '—' }}</span>
+                  @if (customer.city) {
+                    <small class="customer-sub">{{ customer.city }}{{ customer.state ? ' / ' + customer.state : '' }}</small>
+                  }
+                </td>
+                <td class="align-center">
+                  <span class="ui-badge ui-badge--brand">{{ customer.ordersCount }}</span>
+                </td>
+                <td class="align-right value-strong">{{ formatCurrency(customer.totalSpent) }}</td>
+                <td class="align-right">
+                  @if (customer.storeCredit > 0) {
+                    <span class="ui-badge ui-badge--success">{{ formatCurrency(customer.storeCredit) }}</span>
+                  } @else {
+                    <span class="muted">R$ 0,00</span>
+                  }
+                </td>
+                <td class="align-right">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn--icon"
+                      title="Ver histórico de compras"
+                      (click)="openDetails(customer.id)"
+                    >
+                      <lucide-icon name="eye"></lucide-icon>
+                    </button>
+                    @if (canEdit()) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn--icon"
+                        title="Editar cliente"
+                        (click)="openEditModal(customer)"
+                      >
+                        <lucide-icon name="pencil"></lucide-icon>
+                      </button>
+                    }
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn--icon danger-icon"
+                        title="Remover cliente"
+                        (click)="confirmDelete(customer)"
+                      >
+                        <lucide-icon name="trash-2"></lucide-icon>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPages() > 1) {
+        <div class="pagination-bar">
+          <span>Página {{ currentPage() }} de {{ totalPages() }}</span>
+          <div class="pagination-actions">
+            <button
+              type="button"
+              class="ui-btn ui-btn--secondary ui-btn--sm"
+              [disabled]="currentPage() === 1"
+              (click)="changePage(currentPage() - 1)"
+            >
+              <lucide-icon name="chevron-left"></lucide-icon>
+            </button>
+            <button
+              type="button"
+              class="ui-btn ui-btn--secondary ui-btn--sm"
+              [disabled]="currentPage() === totalPages()"
+              (click)="changePage(currentPage() + 1)"
+            >
+              <lucide-icon name="chevron-right"></lucide-icon>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  @if (isDetailOpen()) {
+    <div class="ui-modal-overlay">
+      <div class="ui-modal-card ui-modal-card--lg" (click)="$event.stopPropagation()">
+        <div class="ui-modal-header">
+          <div>
+            <h2 class="ui-modal-title">{{ selectedCustomer()?.name || 'Detalhes do cliente' }}</h2>
+            <p class="ui-caption">Histórico unificado de compras (Loja + PDV)</p>
+          </div>
+          <button type="button" class="ui-btn ui-btn--icon" (click)="closeDetails()" aria-label="Fechar">
+            <lucide-icon name="x"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="ui-modal-body">
+          @if (isDetailLoading()) {
+            <div class="state-box">
+              <lucide-icon name="loader-circle" class="spin"></lucide-icon>
+              <span>Carregando histórico...</span>
+            </div>
+          } @else if (selectedCustomer(); as detail) {
+            <div class="detail-kpis">
+              <div class="kpi-box">
+                <span>Compras</span>
+                <strong>{{ detail.summary.ordersCount }}</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Total gasto</span>
+                <strong>{{ formatCurrency(detail.summary.totalSpent) }}</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Ticket médio</span>
+                <strong>{{ formatCurrency(detail.summary.averageTicket) }}</strong>
+              </div>
+              <div class="kpi-box">
+                <span>Crédito troca</span>
+                <strong>{{ formatCurrency(detail.storeCredit) }}</strong>
+              </div>
+            </div>
+
+            <div class="detail-meta">
+              <div><lucide-icon name="phone"></lucide-icon> {{ formatPhone(detail.phone) }}</div>
+              <div><lucide-icon name="credit-card"></lucide-icon> CPF: {{ formatCpf(detail.cpf) }}</div>
+              @if (detail.street || detail.neighborhood) {
+                <div>
+                  <lucide-icon name="map-pin"></lucide-icon>
+                  {{ detail.street || '' }} {{ detail.number || '' }}
+                  {{ detail.neighborhood ? '· ' + detail.neighborhood : '' }}
+                  {{ detail.city ? '· ' + detail.city : '' }}
+                </div>
+              }
+            </div>
+
+            <div class="orders-history">
+              <h3>Últimas compras</h3>
+              @if (detail.orders.length === 0) {
+                <p class="ui-caption">Nenhuma compra registrada para este cliente.</p>
+              } @else {
+                @for (order of detail.orders; track order.id) {
+                  <article class="history-card">
+                    <div class="history-top">
+                      <div>
+                        <strong>{{ order.code }}</strong>
+                        <span class="channel-tag">{{ order.channel === 'POS' ? 'PDV' : 'Loja' }}</span>
+                        <span class="status-tag">{{ orderStatusLabel(order.status) }}</span>
+                      </div>
+                      <strong>{{ formatCurrency(order.total) }}</strong>
+                    </div>
+                    <small class="history-date">{{ formatDate(order.createdAt) }}</small>
+                    <ul class="history-items">
+                      @for (item of order.items; track item.id) {
+                        <li>{{ item.quantity }}x {{ item.name }} ({{ formatCurrency(item.totalPrice) }})</li>
+                      }
+                    </ul>
+                  </article>
+                }
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (isFormOpen()) {
+    <div class="ui-modal-overlay">
+      <div class="ui-modal-card ui-modal-card--md" (click)="$event.stopPropagation()">
+        <div class="ui-modal-header">
+          <h2 class="ui-modal-title">{{ editingCustomerId() ? 'Editar Cliente' : 'Novo Cliente' }}</h2>
+          <button type="button" class="ui-btn ui-btn--icon" (click)="closeFormModal()" aria-label="Fechar">
+            <lucide-icon name="x"></lucide-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="customerForm" (ngSubmit)="saveCustomer()">
+          <div class="ui-modal-body form-grid">
+            <label class="col-span-2">
+              <span class="field-label">Nome completo *</span>
+              <input type="text" class="ui-input" formControlName="name" placeholder="Nome do cliente" />
+            </label>
+            <label>
+              <span class="field-label">Telefone / WhatsApp</span>
+              <input
+                type="tel"
+                class="ui-input"
+                formControlName="phone"
+                mask="(00) 00000-0000||(00) 0000-0000"
+                placeholder="(71) 99999-9999"
+              />
+            </label>
+            <label>
+              <span class="field-label">CPF</span>
+              <input
+                type="text"
+                class="ui-input"
+                formControlName="cpf"
+                mask="000.000.000-00"
+                placeholder="000.000.000-00"
+              />
+            </label>
+            <label class="col-span-2">
+              <span class="field-label">E-mail</span>
+              <input type="email" class="ui-input" formControlName="email" placeholder="opcional@email.com" />
+            </label>
+            <label>
+              <span class="field-label">Rua</span>
+              <input type="text" class="ui-input" formControlName="street" />
+            </label>
+            <label>
+              <span class="field-label">Número</span>
+              <input type="text" class="ui-input" formControlName="number" />
+            </label>
+            <label>
+              <span class="field-label">Bairro</span>
+              <input type="text" class="ui-input" formControlName="neighborhood" />
+            </label>
+            <label>
+              <span class="field-label">Cidade</span>
+              <input type="text" class="ui-input" formControlName="city" />
+            </label>
+            <label class="col-span-2">
+              <span class="field-label">Observações</span>
+              <textarea class="ui-textarea" formControlName="notes" placeholder="Preferências ou observações"></textarea>
+            </label>
+          </div>
+
+          <div class="ui-modal-actions">
+            <button type="button" class="ui-btn ui-btn--secondary" (click)="closeFormModal()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSaving()">
+              {{ isSaving() ? 'Salvando...' : 'Salvar' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

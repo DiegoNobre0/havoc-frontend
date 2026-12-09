@@ -40,7 +40,14 @@
           </div>
           <div class="stat">
             <span class="value">{{ revenue() | currency:'BRL' }}</span>
-            <span class="label">Receita Hoje</span>
+            <span class="label">
+              Receita Hoje
+              @if (paymentFeesToday() > 0) {
+                <small style="display:block;opacity:.85">
+                  Líquido: {{ netRevenueToday() | currency:'BRL' }} (Taxas: {{ paymentFeesToday() | currency:'BRL' }})
+                </small>
+              }
+            </span>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { roleGuard } from './guards/role.guard';
+import { operatorGuard } from './guards/operator.guard';
 
 export const routes: Routes = [
   // ----------------------------------------------------
@@ -56,6 +57,7 @@ export const routes: Routes = [
   {
     path: '',
     canActivate: [authGuard], // O Guardião fica na porta principal e protege tudo lá dentro!
+    canActivateChild: [operatorGuard],
     loadComponent: () => import('./components/main-layout/main-layout').then((m) => m.MainLayout),
     children: [
       // Se acessar apenas a raiz ('/'), joga direto pro dashboard
@@ -105,6 +107,18 @@ export const routes: Routes = [
         path: 'orders',
         title: 'Havoc | Pedidos',
         loadComponent: () => import('./pages/orders/orders').then((m) => m.Orders),
+      },
+      {
+        path: 'customers',
+        title: 'Havoc | Clientes',
+        loadComponent: () => import('./pages/customers/customers').then((m) => m.Customers),
+      },
+      {
+        path: 'exchanges',
+        title: 'Havoc | Trocas',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'OPERADOR'] },
+        loadComponent: () => import('./pages/exchanges/exchanges').then((m) => m.Exchanges),
       },
       {
         path: 'pos',

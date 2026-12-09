@@ -15,11 +15,13 @@ import {
   MessageSquare,
   Moon,
   Package,
+  RotateCcw,
   Settings,
   ShoppingBag,
   ShoppingCart,
   Sun,
   Trello,
+  Users,
 } from 'lucide-angular';
 import { Subject } from 'rxjs';
 
@@ -50,11 +52,13 @@ describe('MainLayout', () => {
           MessageSquare,
           Moon,
           Package,
+          RotateCcw,
           Settings,
           ShoppingBag,
           ShoppingCart,
           Sun,
           Trello,
+          Users,
         }),
       ],
       providers: [

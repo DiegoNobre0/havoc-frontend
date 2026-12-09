@@ -1,6 +1,8 @@
+import { importProvidersFrom } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { LucideAngularModule, icons } from 'lucide-angular';
 import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { of, throwError } from 'rxjs';
 
@@ -9,6 +11,7 @@ import { AuthService } from '../../services/auth.service';
 import { CatalogService } from '../../services/catalog.service';
 import { PosService } from '../../services/pos.service';
 import { FiscalService } from '../../services/fiscal.service';
+import { CustomersService } from '../../services/customers.service';
 import { Pos } from './pos';
 
 describe('Pos', () => {
@@ -21,6 +24,7 @@ describe('Pos', () => {
   };
   let posService: {
     getCurrentSession: ReturnType<typeof vi.fn>;
+    getShippingRules: ReturnType<typeof vi.fn>;
     createSale: ReturnType<typeof vi.fn>;
   };
   let fiscalService: {
@@ -53,6 +57,19 @@ describe('Pos', () => {
     };
     posService = {
       getCurrentSession: vi.fn(() => of(null)),
+      getShippingRules: vi.fn(() =>
+        of([
+          {
+            id: 'rule-centro',
+            name: 'Motoboy Centro',
+            type: 'BY_REGION',
+            region: 'Centro',
+            price: 10,
+            estimatedDays: 1,
+            isActive: true,
+          },
+        ]),
+      ),
       createSale: vi.fn(() =>
         of({ order: { id: 'sale-1', code: 'HAV-PDV-123', total: 50 }, session: null }),
       ),
@@ -99,6 +116,7 @@ describe('Pos', () => {
     await TestBed.configureTestingModule({
       imports: [Pos],
       providers: [
+        importProvidersFrom(LucideAngularModule.pick(icons)),
         provideEnvironmentNgxMask(),
         { provide: CatalogService, useValue: catalogService },
         {
@@ -112,6 +130,10 @@ describe('Pos', () => {
           },
         },
         { provide: FiscalService, useValue: fiscalService },
+        {
+          provide: CustomersService,
+          useValue: { lookupForPos: vi.fn(() => of({ found: false, customer: null })) },
+        },
         {
           provide: AuthService,
           useValue: { currentUser: () => ({ id: 'user-1', name: 'Operador', role: 'OPERADOR' }) },
@@ -174,6 +196,7 @@ describe('Pos', () => {
     expect(component.buildSalePayload()).toEqual({
       customer: { name: 'Maria', cpf: '12345678900', phone: '71999999999' },
       items: [{ type: 'product', id: 'product-1', quantity: 1 }],
+      deliveryMethod: 'PICKUP',
       payments: [
         { method: 'CASH', amount: 20, amountTendered: 30 },
         { method: 'CREDIT_CARD', amount: 30, installments: 3 },
@@ -270,14 +293,71 @@ describe('Pos', () => {
     expect(component.fiscalDocument()?.status).toBe('PROCESSING');
   });
 
-  it('keeps the processing document when initial issuance fails ambiguously', () => {
+  it('marks fiscal outcome as unknown without fabricating a processing document on ambiguous error', () => {
     fiscalService.issueOrder.mockReturnValue(throwError(() => ({ status: 0 })));
     component.lastSale.set({ id: 'sale-1', code: 'HAV-PDV-123', total: 50 });
 
     component.issueNfce();
 
-    expect(component.fiscalDocument()?.status).toBe('PROCESSING');
+    expect(component.fiscalDocument()).toBeNull();
+    expect(component.fiscalOutcomeUnknown()).toBe(true);
     expect(component.canReconcileFiscal(component.fiscalDocument())).toBe(true);
+  });
+
+  it('keeps fiscal outcome non-reconcilable when fiscal emission is disabled in environment', () => {
+    fiscalService.issueOrder.mockReturnValue(
+      throwError(() => ({
+        status: 503,
+        error: { code: 'FISCAL_EMISSION_DISABLED', message: 'Emissão desativada.' },
+      })),
+    );
+    component.lastSale.set({ id: 'sale-1', code: 'HAV-PDV-123', total: 50 });
+
+    component.issueNfce();
+
+    expect(component.fiscalDocument()).toBeNull();
+    expect(component.fiscalOutcomeUnknown()).toBe(false);
+    expect(component.canReconcileFiscal(null)).toBe(false);
+    expect(component.fiscalStatusMessage()).toContain('Emissão desativada');
+  });
+
+  it('defaults issueNfce to true for normal products and disables it unchecked for kits', () => {
+    component.addProduct(product);
+    component.openModal('payment');
+    expect(component.paymentForm.controls.issueNfce.value).toBe(true);
+    expect(component.paymentForm.controls.issueNfce.enabled).toBe(true);
+
+    component.closeModal();
+    component.addKit({
+      id: 'kit-1',
+      name: 'Kit Treino',
+      finalPrice: 120,
+      isActive: true,
+    });
+    component.openModal('payment');
+    expect(component.paymentForm.controls.issueNfce.getRawValue()).toBe(false);
+    expect(component.paymentForm.controls.issueNfce.disabled).toBe(true);
+  });
+
+  it('refreshes active search results after completing a sale so stock updates immediately', async () => {
+    fixture.detectChanges();
+    component.session.set({
+      id: 'session-1',
+      status: 'OPEN',
+      openingBalance: 100,
+      expectedBalance: 100,
+      openedAt: '2026-11-17T10:00:00.000Z',
+    });
+    component.searchControl.setValue('Whey');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const callsBefore = catalogService.getProducts.mock.calls.length;
+    expect(callsBefore).toBeGreaterThan(0);
+
+    component.addProduct(product);
+    component.openModal('payment');
+    component.submitSale();
+
+    expect(catalogService.getProducts.mock.calls.length).toBeGreaterThan(callsBefore);
   });
 
   it('never retries unknown, processing, authorized or cancelled documents', () => {
@@ -299,5 +379,37 @@ describe('Pos', () => {
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(fiscalService.retryOrder).not.toHaveBeenCalled();
+  });
+
+  it('defaults to PICKUP and applies registered shipping rule total when switched to DELIVERY', () => {
+    fixture.detectChanges();
+    component.session.set({
+      id: 'session-1',
+      status: 'OPEN',
+      openingBalance: 100,
+      expectedBalance: 100,
+      openedAt: '2026-11-17T10:00:00.000Z',
+    });
+    component.addProduct(product);
+
+    expect(component.deliveryMethod()).toBe('PICKUP');
+    expect(component.shippingCost()).toBe(0);
+    expect(component.total()).toBe(50);
+
+    component.setDeliveryMethod('DELIVERY');
+    expect(component.deliveryMethod()).toBe('DELIVERY');
+    expect(component.selectedShippingRule()?.id).toBe('rule-centro');
+    expect(component.shippingCost()).toBe(10);
+    expect(component.total()).toBe(60);
+
+    component.saleForm.controls.deliveryAddress.setValue('Rua A, 10 - Centro');
+    const payload = component.buildSalePayload();
+    expect(payload.deliveryMethod).toBe('DELIVERY');
+    expect(payload.shippingRuleId).toBe('rule-centro');
+    expect(payload.deliveryAddress).toBe('Rua A, 10 - Centro');
+
+    component.setDeliveryMethod('PICKUP');
+    expect(component.shippingCost()).toBe(0);
+    expect(component.total()).toBe(50);
   });
 });

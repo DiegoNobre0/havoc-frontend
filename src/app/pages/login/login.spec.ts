@@ -51,4 +51,26 @@ describe('Login', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should accept username logins like HAVOC.ADM and HAVOC.ATENDENTE', () => {
+    component.loginForm.setValue({
+      email: 'HAVOC.ADM',
+      password: 'Password@123',
+    });
+    expect(component.loginForm.valid).toBe(true);
+
+    component.loginForm.setValue({
+      email: 'HAVOC.ATENDENTE',
+      password: 'Password@456',
+    });
+    expect(component.loginForm.valid).toBe(true);
+  });
+
+  it('should reject invalid logins with spaces in the middle or fewer than 3 chars', () => {
+    component.loginForm.controls.email.setValue('ab');
+    expect(component.loginForm.controls.email.invalid).toBe(true);
+
+    component.loginForm.controls.email.setValue('havoc adm');
+    expect(component.loginForm.controls.email.invalid).toBe(true);
+  });
 });

@@ -51,6 +51,17 @@
             <span aria-hidden="true">H</span>
             <h3>Qual é o seu objetivo?</h3>
             <p>Conte o que você busca e eu ajudo a encontrar opções no catálogo.</p>
+            <div class="consultant-quick-prompts" aria-label="Sugestões rápidas">
+              @for (item of quickPrompts; track item.label) {
+                <button
+                  type="button"
+                  class="consultant-quick-chip"
+                  (click)="sendQuickPrompt(item.prompt)"
+                >
+                  {{ item.label }}
+                </button>
+              }
+            </div>
           </div>
         }
 

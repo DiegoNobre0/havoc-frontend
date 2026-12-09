@@ -129,12 +129,15 @@ export class Products implements OnInit, OnDestroy {
   selectedFile = signal<File | null>(null);
   imagePreview = signal<string | null>(null);
   suggestedImageUrl = signal<string | null>(null);
+  imageValidatedByAi = signal<boolean>(false);
 
   // ─── MODAL: CRIAR / EDITAR PRODUTO ──────────────────────────
   isModalOpen = signal<boolean>(false);
   isEditing = signal<boolean>(false);
   currentId = signal<string | null>(null);
+  expandedImageProduct = signal<CatalogProduct | null>(null);
   showFiscal = signal<boolean>(false);
+  fiscalAutoFilled = signal<boolean>(false);
   currentFacts = signal<SupplementFacts | null>(null);
   syncState = signal<'idle' | 'loading' | 'pending' | 'success' | 'error'>('idle');
   syncMessage = signal<string>('');
@@ -142,6 +145,8 @@ export class Products implements OnInit, OnDestroy {
   barcodeLookupMessage = signal<string | null>(null);
   barcodeLookupError = signal<boolean>(false);
   barcodeLookupSourceLabel = signal<string | null>(null);
+  lastAutoLookedUpBarcode = signal<string | null>(null);
+  suggestedCategoryName = signal<string | null>(null);
   pendingLabelFacts = signal<BarcodeLookupLabelFacts | null>(null);
   pendingLabelSource = signal<{
     sourceUrl?: string | null;
@@ -204,6 +209,23 @@ export class Products implements OnInit, OnDestroy {
     );
     this.formSubscriptions.add(
       this.stockForm.controls.operation.valueChanges.subscribe(() => this.updateStockValidators()),
+    );
+    this.formSubscriptions.add(
+      this.productForm.controls.barcode.valueChanges
+        .pipe(debounceTime(450), distinctUntilChanged())
+        .subscribe((raw) => {
+          const code = String(raw ?? '').trim().replace(/\s+/g, '');
+          if (
+            this.isModalOpen() &&
+            !this.isEditing() &&
+            !this.isLookingUpBarcode() &&
+            code &&
+            isValidGtin(code) &&
+            code !== this.lastAutoLookedUpBarcode()
+          ) {
+            this.lookupByBarcode();
+          }
+        }),
     );
 
     this.searchSubscription = this.searchSubject
@@ -345,6 +367,7 @@ export class Products implements OnInit, OnDestroy {
     this.imagePreview.set(null);
     this.selectedFile.set(null);
     this.suggestedImageUrl.set(null);
+    this.imageValidatedByAi.set(false);
     this.currentFacts.set(null);
     this.syncState.set('idle');
     this.syncMessage.set('');
@@ -352,9 +375,12 @@ export class Products implements OnInit, OnDestroy {
     this.barcodeLookupMessage.set(null);
     this.barcodeLookupError.set(false);
     this.barcodeLookupSourceLabel.set(null);
+    this.lastAutoLookedUpBarcode.set(null);
+    this.suggestedCategoryName.set(null);
     this.pendingLabelFacts.set(null);
     this.pendingLabelSource.set(null);
     this.showFiscal.set(false);
+    this.fiscalAutoFilled.set(false);
 
     if (product) {
       this.isEditing.set(true);
@@ -566,7 +592,7 @@ export class Products implements OnInit, OnDestroy {
       ...(hasCleanedFacts && pendingSource?.sourceTitle
         ? { labelSourceTitle: pendingSource.sourceTitle }
         : {}),
-      ...(!this.isEditing() && !this.selectedFile() && this.suggestedImageUrl()
+      ...(!this.selectedFile() && this.suggestedImageUrl()
         ? { imageUrl: this.suggestedImageUrl()! }
         : {}),
       isActive: formValues.isActive,
@@ -584,6 +610,10 @@ export class Products implements OnInit, OnDestroy {
         formValues.category_ids && formValues.category_ids.length > 0
           ? formValues.category_ids
           : undefined,
+      ...((!formValues.category_ids || formValues.category_ids.length === 0) &&
+      this.suggestedCategoryName()
+        ? { suggestedCategoryName: this.suggestedCategoryName() }
+        : {}),
     };
 
     const request$ = this.isEditing()
@@ -779,6 +809,16 @@ export class Products implements OnInit, OnDestroy {
     this.selectedFile.set(null);
     this.imagePreview.set(null);
     this.suggestedImageUrl.set(null);
+    this.imageValidatedByAi.set(false);
+  }
+
+  openImagePreview(product: CatalogProduct) {
+    if (!product.imageUrl) return;
+    this.expandedImageProduct.set(product);
+  }
+
+  closeImagePreview() {
+    this.expandedImageProduct.set(null);
   }
 
   // ─── ALERTAS (MatSnackBar) ──────────────────────────────────
@@ -797,9 +837,17 @@ export class Products implements OnInit, OnDestroy {
     const file = input.files?.[0];
     if (!file) return;
 
-    // Validação de segurança no Front
-    if (file.type !== 'application/pdf') {
-      this.showToast('Formato inválido! Por favor, selecione um arquivo PDF.', true);
+    // Validação de segurança no Front: aceita PDF ou HTML exportado pelo CLIPP
+    const fileName = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || fileName.endsWith('.pdf');
+    const isHtml =
+      file.type === 'text/html' || fileName.endsWith('.html') || fileName.endsWith('.htm');
+
+    if (!isPdf && !isHtml) {
+      this.showToast(
+        'Formato inválido! Selecione um arquivo PDF ou HTML exportado pelo CLIPP.',
+        true,
+      );
       input.value = ''; // Limpa o input
       return;
     }
@@ -858,10 +906,35 @@ export class Products implements OnInit, OnDestroy {
 
     if (this.isLookingUpBarcode()) return;
 
+    const switchingBarcodeInNewMode =
+      !this.isEditing() &&
+      this.lastAutoLookedUpBarcode() !== null &&
+      this.lastAutoLookedUpBarcode() !== code;
+    this.lastAutoLookedUpBarcode.set(code);
     this.isLookingUpBarcode.set(true);
     this.barcodeLookupError.set(false);
     this.barcodeLookupSourceLabel.set(null);
-    this.barcodeLookupMessage.set('Consultando base gratuita e IA pelo código de barras...');
+    this.barcodeLookupMessage.set(
+      'Aguarde: buscando nome com marca, foto validada por IA, ficha nutricional e modo de uso...',
+    );
+
+    if (switchingBarcodeInNewMode) {
+      this.suggestedCategoryName.set(null);
+      this.suggestedImageUrl.set(null);
+      this.imageValidatedByAi.set(false);
+      this.imagePreview.set(null);
+      this.pendingLabelFacts.set(null);
+      this.pendingLabelSource.set(null);
+      this.productForm.patchValue({
+        name: '',
+        brand: '',
+        sizeLabel: '',
+        flavor: '',
+        description: '',
+        manufacturer: '',
+        category_ids: [],
+      });
+    }
 
     this.catalogService.lookupBarcode(code).subscribe({
       next: (res) => {
@@ -895,7 +968,25 @@ export class Products implements OnInit, OnDestroy {
           const matchedCategory = this.categories().find(
             (cat) => cat.name.trim().toLowerCase() === normalizedTarget,
           );
-          if (matchedCategory) patch['category_ids'] = [matchedCategory.id];
+          if (matchedCategory) {
+            patch['category_ids'] = [matchedCategory.id];
+            this.suggestedCategoryName.set(null);
+          } else {
+            this.suggestedCategoryName.set(res.product.suggestedCategoryName);
+          }
+        }
+
+        if (res.fiscal) {
+          if (!current.ncm.trim()) patch['ncm'] = res.fiscal.ncm;
+          if (res.fiscal.cest && !current.cest.trim()) patch['cest'] = res.fiscal.cest;
+          if (!current.cfop.trim()) patch['cfop'] = res.fiscal.cfop;
+          patch['origin'] = String(res.fiscal.origin);
+          patch['csosn'] = res.fiscal.csosn;
+          patch['pisCst'] = res.fiscal.pisCst;
+          patch['cofinsCst'] = res.fiscal.cofinsCst;
+          if (!current.taxableUnit.trim()) patch['taxableUnit'] = res.fiscal.taxableUnit;
+          this.showFiscal.set(true);
+          this.fiscalAutoFilled.set(true);
         }
 
         if (Object.keys(patch).length > 0) {
@@ -905,6 +996,7 @@ export class Products implements OnInit, OnDestroy {
         if (res.product.imageUrl && !this.imagePreview()) {
           this.imagePreview.set(res.product.imageUrl);
           this.suggestedImageUrl.set(res.product.imageUrl);
+          this.imageValidatedByAi.set(true);
         }
 
         const hasFacts = Boolean(

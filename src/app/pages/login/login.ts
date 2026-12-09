@@ -32,7 +32,7 @@ export class Login {
   readonly showPassword = signal(false);
 
   loginForm = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, Validators.pattern(/^\s*[a-zA-Z0-9._@-]{3,80}\s*$/)]],
     password: ['', [Validators.required, Validators.minLength(6)]]
   });
 
@@ -52,7 +52,9 @@ export class Login {
       finalize(() => this.isLoading.set(false)),
     ).subscribe({
       next: () => {
-        void this.router.navigate(['/dashboard']);
+        void this.router.navigate([
+          this.authService.currentUser()?.role === 'OPERADOR' ? '/pos' : '/dashboard',
+        ]);
       },
       error: (error: HttpErrorResponse) => {
         this.errorMessage.set(

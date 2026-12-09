@@ -19,7 +19,7 @@
   --ui-success: #16a34a;
   --store-accent: #f2b90f;
   --store-accent-hover: #d9a40d;
-  --store-accent-text: #b88a0a;
+  --store-accent-text: #806000;
   --store-on-accent: #0a0a0a;
   --store-display: 'Barlow Condensed', 'Inter', sans-serif;
 
@@ -1214,6 +1214,49 @@
   grid-column: 1 / -1;
 }
 
+.save-customer-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: #fafafa;
+  cursor: pointer;
+
+  input {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: #0a0a0a;
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  strong {
+    font-size: 0.82rem;
+    color: #0a0a0a;
+  }
+
+  small {
+    font-size: 0.74rem;
+    color: var(--ui-text-muted);
+    line-height: 1.35;
+  }
+}
+
+.autofill-badge {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ui-success);
+}
+
 // ─── ENTREGA & RETIRADA ───────────────────────────────────────
 .delivery-options-grid {
   display: grid;
@@ -1227,6 +1270,14 @@
 }
 
 .delivery-card-option {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+
+  &:focus-visible {
+    outline: 3px solid #806000;
+    outline-offset: 3px;
+  }
   background: #fafafa;
   border: 2px solid var(--ui-border);
   border-radius: 12px;

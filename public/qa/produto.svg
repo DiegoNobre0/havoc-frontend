@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs><linearGradient id="jar" x2="1" y2="1"><stop stop-color="#353535"/><stop offset="1" stop-color="#101010"/></linearGradient></defs>
+  <rect width="600" height="600" fill="#f5f5f2"/>
+  <ellipse cx="300" cy="506" rx="144" ry="20" fill="#ddd"/>
+  <rect x="171" y="132" width="258" height="365" rx="48" fill="url(#jar)"/>
+  <rect x="170" y="112" width="260" height="65" rx="16" fill="#202020"/>
+  <path d="M190 126h220M190 140h220M190 154h220" stroke="#444" stroke-width="3"/>
+  <path d="M171 250h258v160H171z" fill="#f2b90f"/>
+  <text x="300" y="301" font-family="Arial,sans-serif" font-size="40" font-weight="900" text-anchor="middle" fill="#151515">HAVOC</text>
+  <text x="300" y="343" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle" fill="#151515">SUPLEMENTO QA</text>
+  <text x="300" y="378" font-family="Arial,sans-serif" font-size="16" text-anchor="middle" fill="#151515">IMAGEM ILUSTRATIVA</text>
+  <text x="300" y="456" font-family="Arial,sans-serif" font-size="19" text-anchor="middle" fill="#fff">PRODUTO DE TESTE</text>
+</svg>

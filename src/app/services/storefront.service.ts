@@ -60,6 +60,7 @@ export interface CreateCheckoutRequest {
     cpf: string;
     email?: string;
     notes?: string;
+    saveData?: boolean;
   };
   items: {
     type: StorefrontItemType;
@@ -123,6 +124,21 @@ export interface CheckoutStatusResponse {
   order: CheckoutOrder;
 }
 
+export interface StorefrontCustomerLookupResponse {
+  found: boolean;
+  customer: {
+    name: string;
+    email: string | null;
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    city: string | null;
+    state: string | null;
+    reference: string | null;
+  } | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class StorefrontService {
   private readonly http = inject(HttpClient);
@@ -173,6 +189,14 @@ export class StorefrontService {
     return this.http.get<{ data: ShippingRegion[] }>(`${this.baseUrl}/shipping/regions`, {
       context: this.publicContext,
     });
+  }
+
+  lookupCustomer(phone: string, cpf: string): Observable<StorefrontCustomerLookupResponse> {
+    return this.http.post<StorefrontCustomerLookupResponse>(
+      `${this.baseUrl}/customers/lookup`,
+      { phone, cpf },
+      { context: new HttpContext().set(SKIP_AUTH, true).set(SKIP_GLOBAL_LOADING, true) },
+    );
   }
 
   createCheckout(data: CreateCheckoutRequest, idempotencyKey: string): Observable<CreateCheckoutResponse> {

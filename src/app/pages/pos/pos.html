@@ -4,10 +4,15 @@
       <div class="title-row">
         <span class="title-icon"><lucide-icon name="scan-barcode"></lucide-icon></span>
         <div>
-          <h1 class="ui-heading-xl">PDV / Caixa</h1>
-          <p class="ui-body-sm">Venda rápida de produtos e kits no balcão.</p>
+          <span class="eyebrow">Frente de loja</span>
+          <h1 class="ui-heading-xl">Ponto de venda</h1>
+          <p class="ui-body-sm">Tudo pronto para a próxima venda.</p>
         </div>
       </div>
+    </div>
+    <div class="pos-operator">
+      <span class="operator-avatar"><lucide-icon name="user"></lucide-icon></span>
+      <div><span>Operador</span><strong>{{ operatorName() }}</strong></div>
     </div>
   </header>
 
@@ -34,12 +39,24 @@
           <span>Saldo inicial</span>
           <strong>{{ formatCurrency(currentSession.openingBalance) }}</strong>
         </div>
-        <div class="session-stat expected-stat">
-          <span>Saldo esperado</span>
-          <strong>{{ formatCurrency(expectedBalance()) }}</strong>
-        </div>
+        @if (!showBlindNotice()) {
+          <div class="session-stat expected-stat">
+            <span>Saldo esperado</span>
+            <strong>{{ formatCurrency(expectedBalance()) }}</strong>
+          </div>
+        }
       </div>
       <div class="session-actions">
+        @if (isAdmin()) {
+          <button
+            type="button"
+            class="ui-btn ui-btn--secondary ui-btn--sm"
+            (click)="openModal('history')"
+          >
+            <lucide-icon name="history"></lucide-icon>
+            Histórico
+          </button>
+        }
         <button
           type="button"
           class="ui-btn ui-btn--secondary ui-btn--sm"
@@ -64,20 +81,23 @@
     </section>
 
     <form class="scanner-bar" [formGroup]="scannerForm" (ngSubmit)="submitScanner()">
-      <lucide-icon name="scan-barcode"></lucide-icon>
+      <span class="scanner-symbol"><lucide-icon name="scan-barcode"></lucide-icon></span>
+      <label class="scanner-field">
+      <span>Adicionar por código de barras</span>
       <input
         #scannerInput
         class="scanner-input"
         type="text"
         formControlName="code"
         autocomplete="off"
-        placeholder="Leia o código de barras ou digite e pressione Enter"
+        placeholder="Escaneie ou digite o código do produto"
         aria-label="Código do scanner"
       />
+      </label>
       @if (isResolvingScanner()) {
         <lucide-icon name="loader-circle" class="spin scanner-loading"></lucide-icon>
       } @else {
-        <span class="enter-hint">Enter</span>
+        <button type="submit" class="scanner-submit">Adicionar <span class="enter-hint">Enter</span></button>
       }
     </form>
 
@@ -113,7 +133,7 @@
               <span>NFC-e em processamento.</span>
             }
           } @else {
-            <span>O caixa está pronto para a próxima venda.</span>
+            <span>{{ fiscalStatusMessage() || 'O caixa está pronto para a próxima venda.' }}</span>
           }
         </div>
         <div class="sale-success__actions">
@@ -131,7 +151,7 @@
               {{ isReconcilingFiscal() ? 'Consultando...' : 'Consultar SEFAZ' }}
             </button>
           }
-          @if (!fiscalDocument() && !lastSaleHasKit()) {
+          @if (!fiscalDocument() && !lastSaleHasKit() && !fiscalOutcomeUnknown()) {
             <button
               type="button"
               class="ui-btn ui-btn--secondary ui-btn--sm"
@@ -160,6 +180,23 @@
           @if (isFiscalAuthorized(fiscalDocument()) && !isFiscalCancelled(fiscalDocument())) {
             <button
               type="button"
+              class="ui-btn ui-btn--primary ui-btn--sm"
+              (click)="printThermalNfce()"
+              [disabled]="isPrintingThermal()"
+            >
+              <lucide-icon name="printer"></lucide-icon>
+              {{ isPrintingThermal() ? 'Imprimindo...' : 'Imprimir 2 vias' }}
+            </button>
+            <button
+              type="button"
+              class="ui-btn ui-btn--secondary ui-btn--sm"
+              (click)="printFiscalPdf()"
+              [disabled]="!fiscalDocument()?.pdfAvailable || downloadingDocument() !== null"
+            >
+              <lucide-icon name="printer"></lucide-icon> Imprimir PDF
+            </button>
+            <button
+              type="button"
               class="ui-btn ui-btn--secondary ui-btn--sm"
               (click)="downloadFiscal('pdf')"
               [disabled]="!fiscalDocument()?.pdfAvailable || downloadingDocument() !== null"
@@ -183,9 +220,10 @@
       <section class="catalog-panel ui-card">
         <div class="panel-heading">
           <div>
-            <span class="eyebrow">Catálogo</span>
-            <h2 class="ui-heading-md">Localizar itens</h2>
+            <span class="eyebrow">01 / Selecione os itens</span>
+            <h2 class="ui-heading-md">Produtos e kits</h2>
           </div>
+          <span class="panel-symbol"><lucide-icon name="package"></lucide-icon></span>
         </div>
 
         <div class="search-box">
@@ -193,7 +231,8 @@
           <input
             type="search"
             class="ui-input"
-            [formControl]="searchControl"
+             [formControl]="searchControl"
+             aria-label="Buscar produtos por nome, SKU ou código"
             placeholder="Buscar por nome, SKU ou código..."
           />
           @if (isSearching()) {
@@ -212,10 +251,11 @@
             } @else {
               <div class="product-results">
                 @for (product of searchResults(); track product.id) {
-                  <button type="button" class="catalog-row" (click)="addProduct(product)">
-                    <span class="item-avatar">
+                  <button type="button" class="catalog-row" (click)="addProduct(product)"
+                    [disabled]="productStock(product) === 0 || isSearching()">
+                    <span class="item-avatar product-avatar">
                       @if (product.imageUrl) {
-                        <img [src]="product.imageUrl" [alt]="product.name" />
+                        <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
                       } @else {
                         <lucide-icon name="package"></lucide-icon>
                       }
@@ -239,8 +279,8 @@
         } @else {
           <div class="search-idle">
             <lucide-icon name="search"></lucide-icon>
-            <strong>Busca manual</strong>
-            <span>Digite pelo menos 2 caracteres para consultar produtos.</span>
+            <strong>Encontre o próximo item da venda</strong>
+            <span>Busque por nome, SKU ou código. Digite pelo menos 2 caracteres.</span>
           </div>
         }
 
@@ -280,9 +320,9 @@
       <section class="cart-panel ui-card">
         <div class="panel-heading cart-heading">
           <div>
-            <span class="eyebrow">Venda atual</span>
+            <span class="eyebrow">02 / Revise e finalize</span>
             <h2 class="ui-heading-md">
-              Carrinho <span class="item-count">{{ totalItems() }} un.</span>
+              Venda atual <span class="item-count">{{ totalItems() }} un.</span>
             </h2>
           </div>
           @if (cart().length) {
@@ -293,6 +333,7 @@
         <button
           type="button"
           class="customer-toggle"
+          [attr.aria-expanded]="customerExpanded()"
           (click)="customerExpanded.update((value) => !value)"
         >
           <span><lucide-icon name="user"></lucide-icon> Cliente opcional</span>
@@ -331,6 +372,13 @@
                 placeholder="(00) 00000-0000"
               />
             </label>
+            @if (matchedCustomer(); as found) {
+              <div class="customer-lookup-pill customer-lookup-pill--found">
+                Cliente cadastrado · {{ found.ordersCount }} compra(s)
+              </div>
+            } @else if (isLookingUpCustomer()) {
+              <div class="customer-lookup-pill">Consultando cadastro...</div>
+            }
           </form>
         }
 
@@ -338,8 +386,8 @@
           @if (cart().length === 0) {
             <div class="cart-empty">
               <span><lucide-icon name="shopping-cart"></lucide-icon></span>
-              <strong>Carrinho vazio</strong>
-              <p>Use o scanner ou selecione itens do catálogo.</p>
+              <strong>Sua venda começa aqui</strong>
+              <p>Adicione produtos pelo leitor ou pela busca ao lado.</p>
             </div>
           } @else {
             @for (item of cart(); track item.type + item.id) {
@@ -397,10 +445,80 @@
         </div>
 
         <form class="sale-summary" [formGroup]="saleForm">
+          <div class="delivery-mode-group">
+            <span class="delivery-mode-label">Atendimento</span>
+            <div class="delivery-mode-toggle" role="group" aria-label="Tipo de atendimento">
+              <button
+                type="button"
+                class="delivery-mode-btn"
+                [class.delivery-mode-btn--active]="deliveryMethod() === 'PICKUP'"
+                (click)="setDeliveryMethod('PICKUP')"
+              >
+                <lucide-icon name="store"></lucide-icon>
+                Balcão / Retirada
+              </button>
+              <button
+                type="button"
+                class="delivery-mode-btn"
+                [class.delivery-mode-btn--active]="deliveryMethod() === 'DELIVERY'"
+                (click)="setDeliveryMethod('DELIVERY')"
+              >
+                <lucide-icon name="truck"></lucide-icon>
+                Entrega
+              </button>
+            </div>
+          </div>
+          @if (deliveryMethod() === 'DELIVERY') {
+            <div class="delivery-details">
+              <label class="delivery-field">
+                <span>Taxa de entrega</span>
+                <mat-select class="havoc-mat-select" formControlName="shippingRuleId">
+                  @for (rule of shippingRules(); track rule.id) {
+                    <mat-option [value]="rule.id">
+                      {{ rule.name }}{{ rule.region ? ' (' + rule.region + ')' : '' }} —
+                      {{ formatCurrency(rule.price) }}
+                    </mat-option>
+                  }
+                  <mat-option value="CUSTOM">Informar valor manual</mat-option>
+                </mat-select>
+              </label>
+              @if (isCustomShipping()) {
+                <label class="discount-row">
+                  <span>Frete manual (R$)</span>
+                  <div class="ui-input-prefix">
+                    <span class="ui-input-prefix__symbol">R$</span>
+                    <input
+                      type="text"
+                      class="ui-input"
+                      formControlName="customShippingCost"
+                      currencyMask
+                      [options]="currencyMaskOptions"
+                      inputmode="decimal"
+                    />
+                  </div>
+                </label>
+              }
+              <label class="delivery-field">
+                <span>Endereço de entrega</span>
+                <input
+                  type="text"
+                  class="ui-input"
+                  formControlName="deliveryAddress"
+                  placeholder="Rua, número, bairro (opcional)"
+                />
+              </label>
+            </div>
+          }
           <div class="summary-line">
             <span>Subtotal</span>
             <strong>{{ formatCurrency(subtotal()) }}</strong>
           </div>
+          @if (deliveryMethod() === 'DELIVERY' || shippingCost() > 0) {
+            <div class="summary-line">
+              <span>Taxa de entrega</span>
+              <strong>+ {{ formatCurrency(shippingCost()) }}</strong>
+            </div>
+          }
           <label class="discount-row">
             <span>Desconto (R$)</span>
             <div class="ui-input-prefix">
@@ -423,7 +541,7 @@
             <input type="text" class="ui-input" formControlName="notes" placeholder="Opcional" />
           </label>
           <div class="grand-total">
-            <span>Total</span>
+            <span>Total a pagar <small>{{ totalItems() }} item(ns) nesta venda</small></span>
             <strong>{{ formatCurrency(total()) }}</strong>
           </div>
         </form>
@@ -436,7 +554,7 @@
         >
           <lucide-icon name="wallet-cards"></lucide-icon>
           Finalizar venda
-          <strong>{{ formatCurrency(total()) }}</strong>
+          <lucide-icon name="arrow-right"></lucide-icon>
         </button>
       </section>
     </main>
@@ -568,11 +686,52 @@
             </button>
           </header>
           <form [formGroup]="closeForm" (ngSubmit)="submitCloseSession()" class="modal-form">
-            <div class="expected-box">
-              <span>Saldo esperado</span><strong>{{ formatCurrency(expectedBalance()) }}</strong>
+            @if (showBlindNotice()) {
+              <div class="blind-notice">
+                <lucide-icon name="shield-alert"></lucide-icon>
+                <span>
+                  Fechamento cego ativo: conte o dinheiro físico na gaveta e informe os totais da
+                  maquininha/Pix.
+                </span>
+              </div>
+            } @else {
+              <div class="expected-box">
+                <span>Saldo esperado</span><strong>{{ formatCurrency(expectedBalance()) }}</strong>
+              </div>
+            }
+
+            <div class="denomination-section">
+              <div class="denomination-header">
+                <span>Contagem de cédulas e moedas</span>
+                <button
+                  type="button"
+                  class="ui-btn ui-btn--ghost ui-btn--sm"
+                  (click)="showBillCounter.set(!showBillCounter())"
+                >
+                  {{ showBillCounter() ? 'Ocultar' : 'Abrir contador' }}
+                </button>
+              </div>
+              @if (showBillCounter()) {
+                <div class="denomination-grid">
+                  @for (item of denominations; track item.key) {
+                    <label class="denomination-item">
+                      <span>{{ item.label }}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="ui-input"
+                        [value]="cashBreakdown()[item.key] ?? 0"
+                        (input)="updateDenomination(item.key, $any($event.target).value)"
+                      />
+                    </label>
+                  }
+                </div>
+              }
             </div>
+
             <label
-              ><span>Saldo contado</span>
+              ><span>Dinheiro contado na gaveta</span>
               <div class="ui-input-prefix">
                 <span class="ui-input-prefix__symbol">R$</span>
                 <input
@@ -585,13 +744,61 @@
                 />
               </div>
             </label>
-            <div
-              class="difference-box"
-              [class.positive]="closeDifference() > 0"
-              [class.negative]="closeDifference() < 0"
-            >
-              <span>Diferença</span><strong>{{ formatCurrency(closeDifference()) }}</strong>
+
+            <div class="conference-grid">
+              <label>
+                <span>Pix conferido</span>
+                <div class="ui-input-prefix">
+                  <span class="ui-input-prefix__symbol">R$</span>
+                  <input
+                    type="text"
+                    class="ui-input"
+                    formControlName="countedPix"
+                    currencyMask
+                    [options]="currencyMaskOptions"
+                    inputmode="decimal"
+                  />
+                </div>
+              </label>
+              <label>
+                <span>Débito conferido</span>
+                <div class="ui-input-prefix">
+                  <span class="ui-input-prefix__symbol">R$</span>
+                  <input
+                    type="text"
+                    class="ui-input"
+                    formControlName="countedDebit"
+                    currencyMask
+                    [options]="currencyMaskOptions"
+                    inputmode="decimal"
+                  />
+                </div>
+              </label>
+              <label>
+                <span>Crédito conferido</span>
+                <div class="ui-input-prefix">
+                  <span class="ui-input-prefix__symbol">R$</span>
+                  <input
+                    type="text"
+                    class="ui-input"
+                    formControlName="countedCredit"
+                    currencyMask
+                    [options]="currencyMaskOptions"
+                    inputmode="decimal"
+                  />
+                </div>
+              </label>
             </div>
+
+            @if (!showBlindNotice()) {
+              <div
+                class="difference-box"
+                [class.positive]="closeDifference() > 0"
+                [class.negative]="closeDifference() < 0"
+              >
+                <span>Diferença</span><strong>{{ formatCurrency(closeDifference()) }}</strong>
+              </div>
+            }
             <label
               ><span>Observação</span
               ><textarea
@@ -608,6 +815,88 @@
               </button>
             </div>
           </form>
+        } @else if (modal === 'history') {
+          <header class="modal-header">
+            <div>
+              <span class="modal-icon"><lucide-icon name="history"></lucide-icon></span>
+              <div>
+                <h2>Histórico de fechamentos</h2>
+                <p>Auditoria de sessões com conferência por forma de pagamento.</p>
+              </div>
+            </div>
+            <button type="button" (click)="closeModal()" aria-label="Fechar">
+              <lucide-icon name="x"></lucide-icon>
+            </button>
+          </header>
+          <div class="history-list">
+            @if (isLoadingHistory()) {
+              <p class="history-empty">Carregando sessões...</p>
+            } @else if (!sessionsHistory().length) {
+              <p class="history-empty">Nenhuma sessão registrada.</p>
+            } @else {
+              @for (s of sessionsHistory(); track s.id) {
+                <article class="history-card">
+                  <div class="history-card__top">
+                    <div>
+                      <strong>{{ s.closedBy?.name || s.openedBy?.name || 'Operador' }}</strong>
+                      <span>
+                        Abertura: {{ formatDate(s.openedAt) }}
+                        @if (s.closedAt) {
+                          · Fechamento: {{ formatDate(s.closedAt) }}
+                        }
+                      </span>
+                    </div>
+                    @if (s.status === 'OPEN') {
+                      <span class="ui-badge ui-badge--success">Aberto</span>
+                    } @else if (s.paymentConference?.hasDiscrepancy) {
+                      <span class="ui-badge ui-badge--warning">
+                        Divergência: {{ formatCurrency(s.paymentConference?.totalDifference ?? s.difference ?? 0) }}
+                      </span>
+                    } @else {
+                      <span class="ui-badge ui-badge--success">Conferido OK</span>
+                    }
+                  </div>
+                  @if (s.paymentConference) {
+                    <div class="history-table">
+                      <div><span>Forma</span><span>Esperado</span><span>Contado</span><span>Dif.</span></div>
+                      <div>
+                        <span>Dinheiro</span>
+                        <span>{{ formatCurrency(s.paymentConference.cash.expected) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.cash.counted) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.cash.difference) }}</span>
+                      </div>
+                      <div>
+                        <span>Pix</span>
+                        <span>{{ formatCurrency(s.paymentConference.pix.expected) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.pix.counted) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.pix.difference) }}</span>
+                      </div>
+                      <div>
+                        <span>Débito</span>
+                        <span>{{ formatCurrency(s.paymentConference.debit.expected) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.debit.counted) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.debit.difference) }}</span>
+                      </div>
+                      <div>
+                        <span>Crédito</span>
+                        <span>{{ formatCurrency(s.paymentConference.credit.expected) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.credit.counted) }}</span>
+                        <span>{{ formatCurrency(s.paymentConference.credit.difference) }}</span>
+                      </div>
+                    </div>
+                  }
+                  @if (s.notes) {
+                    <p class="history-notes">Obs.: {{ s.notes }}</p>
+                  }
+                </article>
+              }
+            }
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn--secondary" (click)="closeModal()">
+              Fechar
+            </button>
+          </div>
         } @else if (modal === 'payment') {
           <header class="modal-header payment-header">
             <div>
@@ -623,7 +912,15 @@
           </header>
           <form [formGroup]="paymentForm" (ngSubmit)="submitSale()" class="payment-form">
             <div class="payment-total">
-              <span>Total da venda</span><strong>{{ formatCurrency(total()) }}</strong>
+              <span>
+                Total da venda
+                @if (deliveryMethod() === 'DELIVERY') {
+                  <small>Entrega (+ {{ formatCurrency(shippingCost()) }})</small>
+                } @else {
+                  <small>Balcão / Retirada</small>
+                }
+              </span>
+              <strong>{{ formatCurrency(total()) }}</strong>
             </div>
             <div formArrayName="payments" class="payment-list">
               @for (payment of payments.controls; track payment; let index = $index) {
@@ -746,13 +1043,13 @@
               }
             </div>
             <label class="issue-nfce-option">
-              <input type="checkbox" formControlName="issueNfce" [disabled]="hasKit()" />
+              <input type="checkbox" formControlName="issueNfce" />
               <span
                 ><strong>Emitir NFC-e após concluir</strong
                 ><small>{{
                   hasKit()
                     ? 'Vendas com kit ainda não podem emitir NFC-e.'
-                    : 'Desmarcado por padrão. A venda será concluída mesmo se a emissão fiscal falhar.'
+                    : 'Marcado por padrão. A venda será concluída mesmo se a emissão fiscal falhar.'
                 }}</small></span
               >
             </label>

@@ -16,6 +16,7 @@ describe('Orders', () => {
   let fixture: ComponentFixture<Orders>;
   let fiscalService: {
     getOrderDocument: ReturnType<typeof vi.fn>;
+    issueOrder: ReturnType<typeof vi.fn>;
     reconcileOrder: ReturnType<typeof vi.fn>;
     retryOrder: ReturnType<typeof vi.fn>;
     cancelOrder: ReturnType<typeof vi.fn>;
@@ -57,6 +58,7 @@ describe('Orders', () => {
   beforeEach(async () => {
     fiscalService = {
       getOrderDocument: vi.fn(() => of(document)),
+      issueOrder: vi.fn(() => of(document)),
       reconcileOrder: vi.fn(() => of({ ...document, lastReconciledAt: '2026-11-17T11:00:00Z' })),
       retryOrder: vi.fn(() => of({ ...document, status: 'PROCESSING', canRetry: false })),
       cancelOrder: vi.fn(() => of({ ...document, cancellationStatus: 'PROCESSING' as const })),

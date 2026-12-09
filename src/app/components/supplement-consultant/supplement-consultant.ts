@@ -43,6 +43,15 @@ export class SupplementConsultantComponent implements OnDestroy {
   readonly recordingSeconds = signal(0);
   readonly recordingError = signal<string | null>(null);
   readonly audioPhase = signal<'idle' | 'recording' | 'stopping'>('idle');
+  readonly quickPrompts = [
+    { label: 'Mais vendidos', prompt: 'Quais são os suplementos mais vendidos da loja?' },
+    { label: 'Ganho de massa', prompt: 'Quero ganhar massa muscular, o que você recomenda?' },
+    { label: 'Energia no treino', prompt: 'Preciso de energia para treinar, qual pré-treino você indica?' },
+    {
+      label: 'Whey Concentrado x Isolado',
+      prompt: 'Qual a diferença entre Whey Concentrado e Isolado e qual você recomenda?',
+    },
+  ];
   draft = '';
 
   private recorder: MediaRecorder | null = null;
@@ -116,6 +125,13 @@ export class SupplementConsultantComponent implements OnDestroy {
     if (!content || content.length > 500 || this.audioPhase() !== 'idle') return;
     if (this.state.sendMessage(content, this.context())) {
       this.draft = '';
+      setTimeout(() => this.scrollToLatest());
+    }
+  }
+
+  sendQuickPrompt(prompt: string): void {
+    if (this.audioPhase() !== 'idle') return;
+    if (this.state.sendMessage(prompt, this.context())) {
       setTimeout(() => this.scrollToLatest());
     }
   }

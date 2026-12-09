@@ -106,6 +106,17 @@ export interface BarcodeLookupResponse {
     imageUrl?: string | null;
   };
   labelFacts: BarcodeLookupLabelFacts;
+  fiscal?: {
+    ncm: string;
+    cest: string | null;
+    cfop: string;
+    csosn: string;
+    origin: number;
+    pisCst: string;
+    cofinsCst: string;
+    taxableUnit: string;
+    fiscalNote?: string | null;
+  };
 }
 
 export interface SaveProductRequest {
@@ -132,6 +143,7 @@ export interface SaveProductRequest {
   taxableUnit: string;
   isActive: boolean;
   imageUrl?: string | null;
+  suggestedCategoryName?: string | null;
   sku?: string;
   barcodes: string[];
   controlsBatch: boolean;

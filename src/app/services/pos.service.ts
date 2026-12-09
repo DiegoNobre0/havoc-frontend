@@ -5,6 +5,18 @@ import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
 
 export type PosPaymentMethod = 'CASH' | 'PIX' | 'DEBIT_CARD' | 'CREDIT_CARD';
+export type PosDeliveryMethod = 'PICKUP' | 'DELIVERY';
+
+export interface PosShippingRule {
+  id: string;
+  name: string;
+  type: 'BY_CEP' | 'BY_REGION' | 'BY_WEIGHT';
+  region?: string | null;
+  cep?: string | null;
+  price: number;
+  estimatedDays: number;
+  isActive: boolean;
+}
 
 export interface PosSessionSummary {
   cashSales?: number | string;
@@ -14,13 +26,34 @@ export interface PosSessionSummary {
   adjustments?: number | string;
 }
 
+export interface PaymentConferenceItem {
+  expected: number;
+  counted: number;
+  difference: number;
+}
+
+export interface PaymentConferenceSummary {
+  cash: PaymentConferenceItem;
+  pix: PaymentConferenceItem;
+  debit: PaymentConferenceItem;
+  credit: PaymentConferenceItem;
+  totalExpected: number;
+  totalCounted: number;
+  totalDifference: number;
+  hasDiscrepancy: boolean;
+  blindClose: boolean;
+}
+
 export interface PosSession {
   id: string;
   status: 'OPEN' | 'CLOSED';
   openingBalance: number | string;
-  expectedBalance?: number | string;
+  expectedBalance?: number | string | null;
   countedBalance?: number | string | null;
   difference?: number | string | null;
+  countedBreakdown?: Record<string, number> | null;
+  paymentConference?: PaymentConferenceSummary | null;
+  blindClose?: boolean;
   openedAt: string;
   closedAt?: string | null;
   notes?: string | null;
@@ -59,6 +92,10 @@ export interface PosPaymentRequest {
 export interface CreatePosSaleRequest {
   customer?: PosCustomerRequest;
   items: PosSaleItemRequest[];
+  deliveryMethod?: PosDeliveryMethod;
+  shippingRuleId?: string;
+  shippingCost?: number;
+  deliveryAddress?: string;
   discount?: number;
   notes?: string;
   payments: PosPaymentRequest[];
@@ -69,6 +106,8 @@ export interface PosSaleResponse {
     id: string;
     code: string;
     total: number | string;
+    deliveryMethod?: PosDeliveryMethod | null;
+    shippingCost?: number | string;
   };
   session: PosSession | null;
 }
@@ -80,6 +119,10 @@ export class PosService {
 
   getCurrentSession(): Observable<PosSession | null> {
     return this.http.get<PosSession | null>(`${this.apiUrl}/session/current`);
+  }
+
+  getShippingRules(): Observable<PosShippingRule[]> {
+    return this.http.get<PosShippingRule[]>(`${this.apiUrl}/shipping-rules`);
   }
 
   getSessions(page = 1, limit = 20): Observable<PosSessionsPage> {
@@ -104,7 +147,14 @@ export class PosService {
 
   closeSession(
     sessionId: string,
-    data: { countedBalance: number; notes?: string },
+    data: {
+      countedBalance: number;
+      countedPix?: number;
+      countedDebit?: number;
+      countedCredit?: number;
+      countedBreakdown?: Record<string, number>;
+      notes?: string;
+    },
   ): Observable<PosSession> {
     return this.http.post<PosSession>(`${this.apiUrl}/session/${sessionId}/close`, data);
   }

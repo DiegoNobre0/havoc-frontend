@@ -32,6 +32,14 @@
         <lucide-icon name="receipt-text" class="btn-icon"></lucide-icon>
         Empresa e Fiscal
       </button>
+      <button
+        (click)="activeTab.set('fees')"
+        class="settings-tabs__btn"
+        [class.settings-tabs__btn--active]="activeTab() === 'fees'"
+      >
+        <lucide-icon name="percent" class="btn-icon"></lucide-icon>
+        Taxas de Pagamento
+      </button>
     }
     <!-- <button (click)="activeTab.set('chatbot')" class="settings-tabs__btn" [class.settings-tabs__btn--active]="activeTab() === 'chatbot'">
       <lucide-icon name="bot" class="btn-icon"></lucide-icon>
@@ -54,7 +62,7 @@
           <table class="data-table">
             <thead class="data-table__head">
               <tr>
-                <th class="data-table__th">Nome / E-mail</th>
+                <th class="data-table__th">Nome / Login</th>
                 <th class="data-table__th">Nível de Acesso</th>
                 <th class="data-table__th data-table__th--center">Status</th>
                 <th class="data-table__th data-table__th--right">Ações</th>
@@ -275,7 +283,7 @@
         </div>
         @if (fiscalSettings()?.empresa?.has_certificate) {
           <span class="badge badge--active"
-            ><lucide-icon name="badge-check"></lucide-icon> Certificado configurado</span
+            ><lucide-icon name="circle-check"></lucide-icon> Certificado configurado</span
           >
         }
       </div>
@@ -400,7 +408,7 @@
             </div>
             @if (fiscalForm.value.ambiente === 2) {
               <div class="homologation-alert">
-                <lucide-icon name="triangle-alert"></lucide-icon
+                <lucide-icon name="alert-triangle"></lucide-icon
                 ><span
                   ><strong>Ambiente de homologação</strong> As NFC-e emitidas são apenas para testes
                   e não possuem valor fiscal.</span
@@ -443,43 +451,104 @@
                 ><small>Os segredos atuais nunca são exibidos</small>
               </div>
             </div>
-            <div class="fiscal-grid">
-              <label class="form-field"
-                ><span class="form-label">CSC ID</span
-                ><input class="nexora-input" formControlName="csc_id"
-              /></label>
-              <label class="form-field"
-                ><span class="form-label">Novo token CSC</span
-                ><input
-                  type="password"
-                  autocomplete="new-password"
-                  class="nexora-input"
-                  formControlName="csc_token"
-                  placeholder="Deixe vazio para manter o atual"
-              /></label>
-              <label class="form-field fiscal-span-2"
-                ><span class="form-label">Certificado A1 (.pfx ou .p12)</span
-                ><input
-                  type="file"
-                  accept=".pfx,.p12"
-                  class="fiscal-file"
-                  (change)="selectCertificate($event)"
-                /><small>{{
-                  certificateFile()?.name ||
-                    (fiscalSettings()
-                      ? 'Selecione somente para trocar o certificado'
-                      : 'Obrigatório na primeira configuração, até 5MB')
-                }}</small></label
-              >
-              <label class="form-field fiscal-span-2"
-                ><span class="form-label">Senha do novo certificado</span
-                ><input
-                  type="password"
-                  autocomplete="new-password"
-                  class="nexora-input"
-                  formControlName="certificado_senha"
-                  placeholder="Não é possível consultar a senha atual"
-              /></label>
+            <div class="credential-stack">
+              @if (hasStoredCsc() && !isReplacingCsc()) {
+                <div class="credential-status credential-status--success">
+                  <div>
+                    <strong>CSC cadastrado</strong>
+                    <small
+                      >ID {{ fiscalSettings()?.empresa?.active_csc_id }} · Token ********</small
+                    >
+                  </div>
+                  <button type="button" class="credential-replace" (click)="replaceCsc()">
+                    Substituir
+                  </button>
+                </div>
+              } @else {
+                <div class="fiscal-grid fiscal-grid--credentials">
+                  <label class="form-field"
+                    ><span class="form-label">CSC ID</span
+                    ><input class="nexora-input" formControlName="csc_id"
+                  /></label>
+                  <label class="form-field"
+                    ><span class="form-label">Token CSC</span
+                    ><input
+                      type="password"
+                      autocomplete="new-password"
+                      class="nexora-input"
+                      formControlName="csc_token"
+                      placeholder="Digite o token CSC"
+                  /></label>
+                  @if (hasStoredCsc()) {
+                    <button
+                      type="button"
+                      class="credential-cancel"
+                      (click)="cancelCscReplacement()"
+                    >
+                      Cancelar substituição
+                    </button>
+                  }
+                </div>
+              }
+
+              @if (hasStoredCertificate() && !isReplacingCertificate()) {
+                <div
+                  class="credential-status"
+                  [class.credential-status--success]="!isCertificateExpired()"
+                  [class.credential-status--danger]="isCertificateExpired()"
+                >
+                  <div>
+                    <strong>Certificado A1 anexado</strong>
+                    <small>
+                      {{ isCertificateExpired() ? 'Expirou em' : 'Válido até' }}
+                      {{
+                        formatCertificateDate(fiscalSettings()?.empresa?.certificate_valid_until)
+                      }}
+                    </small>
+                  </div>
+                  <button type="button" class="credential-replace" (click)="replaceCertificate()">
+                    Substituir
+                  </button>
+                </div>
+              } @else {
+                @if (!hasStoredCertificate()) {
+                  <div class="credential-status credential-status--warning">
+                    <div>
+                      <strong>Nenhum certificado A1 anexado</strong>
+                      <small>Necessário para emitir documentos fiscais.</small>
+                    </div>
+                  </div>
+                }
+                <div class="fiscal-grid fiscal-grid--credentials">
+                  <label class="form-field"
+                    ><span class="form-label">Certificado A1 (.pfx ou .p12)</span
+                    ><input
+                      type="file"
+                      accept=".pfx,.p12"
+                      class="fiscal-file"
+                      (change)="selectCertificate($event)"
+                    /><small>{{ certificateFile()?.name || 'Arquivo de até 5MB' }}</small></label
+                  >
+                  <label class="form-field"
+                    ><span class="form-label">Senha do certificado</span
+                    ><input
+                      type="password"
+                      autocomplete="new-password"
+                      class="nexora-input"
+                      formControlName="certificado_senha"
+                      placeholder="Digite a senha do A1"
+                  /></label>
+                  @if (hasStoredCertificate()) {
+                    <button
+                      type="button"
+                      class="credential-cancel"
+                      (click)="cancelCertificateReplacement()"
+                    >
+                      Cancelar substituição
+                    </button>
+                  }
+                </div>
+              }
             </div>
             @if (certificateError()) {
               <div class="fiscal-error">{{ certificateError() }}</div>
@@ -498,6 +567,154 @@
             </button>
           </div>
         </form>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'fees' && isAdmin()) {
+    <div class="settings-panel fees-panel">
+      <div class="fiscal-heading">
+        <div>
+          <h2>Taxas de Pagamento (Pix, Débito e Crédito)</h2>
+          <p>
+            Cadastre as taxas da maquininha e da loja online para calcular automaticamente o valor
+            líquido de cada venda.
+          </p>
+        </div>
+
+        <div class="fees-channel-switch">
+          <button
+            type="button"
+            class="fees-channel-switch__btn"
+            [class.fees-channel-switch__btn--active]="feeChannel() === 'POS'"
+            (click)="feeChannel.set('POS')"
+          >
+            PDV (Maquininha)
+          </button>
+          <button
+            type="button"
+            class="fees-channel-switch__btn"
+            [class.fees-channel-switch__btn--active]="feeChannel() === 'STOREFRONT'"
+            (click)="feeChannel.set('STOREFRONT')"
+          >
+            Loja Virtual (Online)
+          </button>
+        </div>
+      </div>
+
+      @if (isLoadingFees()) {
+        <div class="fiscal-loading">Carregando taxas configuradas...</div>
+      } @else {
+        <div class="fees-cards">
+          @for (rule of currentSimpleRules(); track rule.method) {
+            <div class="fees-card">
+              <div class="fees-card__header">
+                <strong>{{ rule.method === 'PIX' ? 'Pix' : 'Cartão de Débito' }}</strong>
+                <label class="fees-toggle">
+                  <input type="checkbox" [(ngModel)]="rule.isActive" />
+                  <span>Ativa</span>
+                </label>
+              </div>
+              <div class="fees-card__inputs">
+                <div class="form-field">
+                  <label class="form-label">Taxa (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    class="nexora-input"
+                    [(ngModel)]="rule.feePercent"
+                  />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Taxa fixa (R$)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="1000"
+                    step="0.01"
+                    class="nexora-input"
+                    [(ngModel)]="rule.fixedFee"
+                  />
+                </div>
+              </div>
+              <p class="fees-preview">
+                Simulação R$ 100,00 → Taxa:
+                <strong>{{ simulateFeeOn100(rule).fee | currency: 'BRL' }}</strong> · Líquido:
+                <strong>{{ simulateFeeOn100(rule).net | currency: 'BRL' }}</strong>
+              </p>
+            </div>
+          }
+        </div>
+
+        <div class="fees-credit-box">
+          <h3>Cartão de Crédito (1x até 12x)</h3>
+          <div class="fees-table-wrap">
+            <table class="fees-table">
+              <thead>
+                <tr>
+                  <th>Parcelas</th>
+                  <th>Taxa (%)</th>
+                  <th>Taxa Fixa (R$)</th>
+                  <th>Simulação R$ 100,00</th>
+                  <th>Ativa</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (rule of currentCreditRules(); track rule.installments) {
+                  <tr>
+                    <td><strong>{{ rule.installments }}x</strong></td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        class="nexora-input fees-table__input"
+                        [(ngModel)]="rule.feePercent"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        max="1000"
+                        step="0.01"
+                        class="nexora-input fees-table__input"
+                        [(ngModel)]="rule.fixedFee"
+                      />
+                    </td>
+                    <td class="fees-table__sim">
+                      Taxa {{ simulateFeeOn100(rule).fee | currency: 'BRL' }} · Líq.
+                      <strong>{{ simulateFeeOn100(rule).net | currency: 'BRL' }}</strong>
+                    </td>
+                    <td>
+                      <input type="checkbox" [(ngModel)]="rule.isActive" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="fiscal-actions">
+          <span>As alterações valem para PDV e Loja Virtual conforme o canal selecionado.</span>
+          <button
+            type="button"
+            class="btn-primary"
+            (click)="savePaymentFees()"
+            [disabled]="isSavingFees()"
+          >
+            @if (isSavingFees()) {
+              <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
+              Salvando...
+            } @else {
+              <lucide-icon name="save" class="btn-icon"></lucide-icon> Salvar taxas de pagamento
+            }
+          </button>
+        </div>
       }
     </div>
   }
@@ -537,36 +754,38 @@
               <label class="form-label">Tipo</label>
               <select formControlName="type" class="havoc-select">
                 <option value="BY_REGION">Bairro / Localidade</option>
-                <option value="FIXED">Valor Fixo (Geral)</option>
+                <option value="BY_CEP">Por CEP</option>
+                <option value="BY_WEIGHT">Por Peso</option>
               </select>
             </div>
           </div>
 
-          @if (shippingForm.value.type === 'BY_REGION') {
-            <div class="form-field">
-              <label class="form-label"
-                >Nome do Bairro ou Cidade <span class="form-label--required">*</span></label
-              >
-              <input
-                type="text"
-                formControlName="region"
-                class="nexora-input"
-                placeholder="Ex: Gleba E, Phoc II, Simões Filho"
-              />
-            </div>
-          }
+          <div class="form-field">
+            <label class="form-label"
+              >Nome do Bairro, Localidade ou Região <span class="form-label--required">*</span></label
+            >
+            <input
+              type="text"
+              formControlName="region"
+              class="nexora-input"
+              placeholder="Ex: Centro, Gleba E, Phoc II, Simões Filho"
+            />
+          </div>
 
           <div class="form-field">
             <label class="form-label"
               >Valor da Taxa (R$) <span class="form-label--required">*</span></label
             >
-            <input
-              type="number"
-              formControlName="price"
-              class="nexora-input input-prefix__input"
-              step="0.01"
-              placeholder="0,00"
-            />
+            <div class="input-prefix">
+              <span class="input-prefix__symbol">R$</span>
+              <input
+                type="number"
+                formControlName="price"
+                class="nexora-input input-prefix__input"
+                step="0.01"
+                placeholder="0,00"
+              />
+            </div>
           </div>
 
           <div
@@ -628,12 +847,14 @@
           </div>
 
           <div class="form-field">
-            <label class="form-label">E-mail</label>
+            <label class="form-label">Login</label>
             <input
-              type="email"
+              type="text"
               formControlName="email"
               class="nexora-input"
-              placeholder="Ex: joao@havoc.com.br"
+              placeholder="Ex: HAVOC.ATENDENTE"
+              autocapitalize="characters"
+              spellcheck="false"
             />
           </div>
 

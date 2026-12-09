@@ -55,19 +55,20 @@
         }
 
         <div class="form-group">
-          <label for="login-email">E-mail</label>
+          <label for="login-email">Login</label>
           <input
             id="login-email"
-            type="email"
+            type="text"
             formControlName="email"
-            placeholder="admin@havoc.com.br"
+            placeholder="HAVOC.ADM"
             class="havoc-input"
-            autocomplete="email"
-            inputmode="email"
+            autocomplete="username"
+            autocapitalize="characters"
+            spellcheck="false"
             [class.invalid]="loginForm.controls.email.touched && loginForm.controls.email.invalid"
           >
           @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
-            <span class="field-error">Informe um e-mail válido.</span>
+            <span class="field-error">Informe um login válido (ex: HAVOC.ADM).</span>
           }
         </div>
 

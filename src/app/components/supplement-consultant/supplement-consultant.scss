@@ -676,3 +676,30 @@ textarea:focus-visible {
   .recording-wave i { animation: none; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.consultant-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.consultant-quick-chip {
+  appearance: none;
+  border: 1px solid rgba(242, 185, 15, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f3f4f6;
+  border-radius: 999px;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    border-color: #f2b90f;
+    background: rgba(242, 185, 15, 0.14);
+    color: #f2b90f;
+  }
+}

@@ -1,0 +1,312 @@
+<div class="exchanges-page">
+  <header class="exchanges-header">
+    <div>
+      <span class="eyebrow">Pós-venda</span>
+      <h1>Trocas e Devoluções</h1>
+      <p>Registre devoluções (revenda ou avaria), trocas por outro item e crédito em loja.</p>
+    </div>
+
+    <div class="exchanges-tabs">
+      <button
+        type="button"
+        class="ui-btn"
+        [class.ui-btn--primary]="activeTab() === 'new'"
+        [class.ui-btn--secondary]="activeTab() !== 'new'"
+        (click)="activeTab.set('new')"
+      >
+        <lucide-icon name="rotate-ccw"></lucide-icon>
+        Nova Troca
+      </button>
+      <button
+        type="button"
+        class="ui-btn"
+        [class.ui-btn--primary]="activeTab() === 'history'"
+        [class.ui-btn--secondary]="activeTab() !== 'history'"
+        (click)="activeTab.set('history'); loadHistory(1)"
+      >
+        <lucide-icon name="history"></lucide-icon>
+        Histórico
+      </button>
+    </div>
+  </header>
+
+  @if (activeTab() === 'new') {
+    <section class="ui-card exchange-card">
+      <h2>1. Localizar pedido original</h2>
+      <form class="search-row" (ngSubmit)="searchOrders()">
+        <input
+          type="text"
+          class="ui-input"
+          [ngModel]="orderQuery()"
+          (ngModelChange)="orderQuery.set($event)"
+          name="orderQuery"
+          placeholder="Código do pedido (ex: HAV-PDV-...), CPF ou telefone do cliente"
+        />
+        <button type="submit" class="ui-btn ui-btn--primary" [disabled]="isSearchingOrder()">
+          <lucide-icon name="search"></lucide-icon>
+          {{ isSearchingOrder() ? 'Buscando...' : 'Buscar pedido' }}
+        </button>
+      </form>
+
+      @if (foundOrders().length > 1) {
+        <div class="orders-pick-list">
+          @for (o of foundOrders(); track o.id) {
+            <button
+              type="button"
+              class="orders-pick-item"
+              [class.selected]="selectedOrder()?.id === o.id"
+              (click)="selectOrder(o)"
+            >
+              <strong>{{ o.code }}</strong>
+              <span>{{ o.customerName }} · {{ o.total | currency: 'BRL' }}</span>
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    @if (selectedOrder(); as order) {
+      <div class="exchange-workspace">
+        <section class="ui-card exchange-card">
+          <h2>2. Itens devolvidos — {{ order.code }}</h2>
+          <p class="muted">{{ order.customerName }} ({{ order.customerPhone || 'Sem telefone' }})</p>
+
+          <div class="items-list">
+            @for (item of order.items; track item.orderItemId) {
+              <div class="item-row">
+                <div class="item-row__info">
+                  <strong>{{ item.name }}</strong>
+                  <span>
+                    Comprado: {{ item.quantity }} · Disponível p/ troca:
+                    <strong>{{ item.availableToReturnQty }}</strong> · Unitário:
+                    {{ item.unitPrice | currency: 'BRL' }}
+                  </span>
+                </div>
+                <div class="item-row__controls">
+                  <label>
+                    <span>Qtd. devolver</span>
+                    <input
+                      type="number"
+                      min="0"
+                      [max]="item.availableToReturnQty"
+                      class="ui-input qty-input"
+                      [disabled]="item.availableToReturnQty === 0"
+                      [value]="returnedMap()[item.orderItemId]?.quantity ?? 0"
+                      (input)="setReturnQty(item, $any($event.target).value)"
+                    />
+                  </label>
+                  @if ((returnedMap()[item.orderItemId]?.quantity ?? 0) > 0) {
+                    <label>
+                      <span>Destino do item</span>
+                      <select
+                        class="ui-input"
+                        [ngModel]="returnedMap()[item.orderItemId]?.condition"
+                        (ngModelChange)="setReturnCondition(item.orderItemId, $event)"
+                      >
+                        <option value="RESALE">Volta ao estoque (Revenda)</option>
+                        <option value="DAMAGED">Avaria / Descarte (Não volta)</option>
+                      </select>
+                    </label>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="ui-card exchange-card">
+          <h2>3. Itens de substituição (opcional)</h2>
+          <form class="search-row" (ngSubmit)="searchProducts()">
+            <input
+              type="text"
+              class="ui-input"
+              [ngModel]="productQuery()"
+              (ngModelChange)="productQuery.set($event)"
+              name="productQuery"
+              placeholder="Buscar novo produto para entregar na troca..."
+            />
+            <button type="submit" class="ui-btn ui-btn--secondary" [disabled]="isSearchingProduct()">
+              <lucide-icon name="search"></lucide-icon>
+              Buscar
+            </button>
+          </form>
+
+          @if (foundProducts().length > 0) {
+            <div class="product-results">
+              @for (p of foundProducts(); track p.id) {
+                <button type="button" class="product-result-btn" (click)="addReplacement(p)">
+                  <span>{{ p.name }} (Estoque: {{ p.stock }})</span>
+                  <strong>{{ p.price | currency: 'BRL' }}</strong>
+                </button>
+              }
+            </div>
+          }
+
+          @if (replacementList().length > 0) {
+            <div class="items-list" style="margin-top: 12px">
+              @for (rep of replacementList(); track rep.product.id) {
+                <div class="item-row">
+                  <div class="item-row__info">
+                    <strong>{{ rep.product.name }}</strong>
+                    <span>{{ rep.product.price | currency: 'BRL' }} cada</span>
+                  </div>
+                  <div class="item-row__controls">
+                    <input
+                      type="number"
+                      min="0"
+                      class="ui-input qty-input"
+                      [value]="rep.quantity"
+                      (input)="updateReplacementQty(rep.product.id, $any($event.target).value)"
+                    />
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <section class="ui-card exchange-card">
+        <h2>4. Liquidação e Motivo</h2>
+        <div class="summary-grid">
+          <div class="summary-box">
+            <span>Total devolvido</span>
+            <strong>{{ returnedTotal() | currency: 'BRL' }}</strong>
+          </div>
+          <div class="summary-box">
+            <span>Total novo(s) produto(s)</span>
+            <strong>{{ replacementTotal() | currency: 'BRL' }}</strong>
+          </div>
+          <div class="summary-box highlight">
+            <span>
+              @if (difference() > 0) {
+                Cliente paga a diferença
+              } @else if (difference() < 0) {
+                Crédito / Estorno ao cliente
+              } @else {
+                Troca sem diferença
+              }
+            </span>
+            <strong>{{ (difference() < 0 ? -difference() : difference()) | currency: 'BRL' }}</strong>
+          </div>
+        </div>
+
+        <div class="settlement-fields">
+          @if (difference() > 0) {
+            <label>
+              <span>Forma de pagamento da diferença</span>
+              <select class="ui-input" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
+                <option value="PIX">Pix</option>
+                <option value="CASH">Dinheiro (entra no caixa)</option>
+                <option value="DEBIT_CARD">Cartão de Débito</option>
+                <option value="CREDIT_CARD">Cartão de Crédito</option>
+              </select>
+            </label>
+          } @else if (difference() < 0) {
+            <label>
+              <span>Destino do saldo a favor do cliente</span>
+              <select class="ui-input" [ngModel]="refundMode()" (ngModelChange)="refundMode.set($event)">
+                <option value="STORE_CREDIT">Crédito em Loja (saldo no cadastro do cliente)</option>
+                <option value="CASH_REFUND">Estorno em Dinheiro (sangria automática do caixa)</option>
+              </select>
+            </label>
+          }
+
+          <label>
+            <span>Motivo da troca *</span>
+            <input
+              type="text"
+              class="ui-input"
+              [ngModel]="reason()"
+              (ngModelChange)="reason.set($event)"
+              placeholder="Ex: Troca de sabor, embalagem amassada, produto vencido..."
+            />
+          </label>
+          <label>
+            <span>Observações</span>
+            <input
+              type="text"
+              class="ui-input"
+              [ngModel]="notes()"
+              (ngModelChange)="notes.set($event)"
+              placeholder="Opcional"
+            />
+          </label>
+        </div>
+
+        <div class="actions-end">
+          <button
+            type="button"
+            class="ui-btn ui-btn--primary"
+            (click)="submitExchange()"
+            [disabled]="isSubmitting()"
+          >
+            <lucide-icon name="check"></lucide-icon>
+            {{ isSubmitting() ? 'Processando...' : 'Confirmar Troca' }}
+          </button>
+        </div>
+      </section>
+    }
+  } @else {
+    <section class="ui-card exchange-card">
+      <form class="search-row" (ngSubmit)="loadHistory(1)">
+        <input
+          type="text"
+          class="ui-input"
+          [ngModel]="historySearch()"
+          (ngModelChange)="historySearch.set($event)"
+          name="historySearch"
+          placeholder="Filtrar por código da troca, pedido, cliente ou motivo..."
+        />
+        <button type="submit" class="ui-btn ui-btn--secondary">
+          <lucide-icon name="search"></lucide-icon>
+          Filtrar
+        </button>
+      </form>
+
+      @if (isLoadingHistory()) {
+        <p class="muted">Carregando histórico de trocas...</p>
+      } @else if (exchangesHistory().length === 0) {
+        <p class="muted">Nenhuma troca registrada até o momento.</p>
+      } @else {
+        <div class="history-cards">
+          @for (ex of exchangesHistory(); track ex.id) {
+            <article class="history-item">
+              <div class="history-item__head">
+                <div>
+                  <strong>{{ ex.code }}</strong>
+                  <span>Pedido {{ ex.order.code }} · {{ ex.order.customerName }}</span>
+                </div>
+                <span class="ui-badge ui-badge--warning">{{ settlementLabel(ex.settlementType) }}</span>
+              </div>
+              <p class="muted">Motivo: {{ ex.reason }} · Operador: {{ ex.user.name }}</p>
+              <div class="history-item__cols">
+                <div>
+                  <small>Devolvidos ({{ ex.returnedTotal | currency: 'BRL' }})</small>
+                  <ul>
+                    @for (ri of ex.returnedItems; track ri.id) {
+                      <li>
+                        {{ ri.quantity }}x {{ ri.product.name }}
+                        ({{ ri.condition === 'RESALE' ? 'Revenda' : 'Avaria' }})
+                      </li>
+                    }
+                  </ul>
+                </div>
+                @if (ex.replacementItems.length > 0) {
+                  <div>
+                    <small>Entregues ({{ ex.replacementTotal | currency: 'BRL' }})</small>
+                    <ul>
+                      @for (rep of ex.replacementItems; track rep.id) {
+                        <li>{{ rep.quantity }}x {{ rep.product.name }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

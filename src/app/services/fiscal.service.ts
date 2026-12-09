@@ -22,7 +22,12 @@ export interface FiscalCompany {
   telefone?: string | null;
   ambiente: 1 | 2;
   has_certificate: boolean;
+  has_csc: boolean;
+  active_csc_id?: string | null;
   csc_id?: string | null;
+  csc_id_homologacao?: string | null;
+  certificate_holder?: string | null;
+  certificate_valid_until?: string | null;
   serie_nfce?: number | null;
   numero_nfce?: number | null;
   serie_nfce_homologacao?: number | null;
@@ -235,6 +240,13 @@ export class FiscalService {
 
   downloadPdf(orderId: string): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/orders/${orderId}/document/pdf`, { responseType: 'blob' });
+  }
+
+  printOrderNfce(orderId: string): Observable<{ printed: boolean; number: string; series: string }> {
+    return this.http.post<{ printed: boolean; number: string; series: string }>(
+      `${this.apiUrl}/orders/${orderId}/print`,
+      {},
+    );
   }
 
   downloadXml(orderId: string): Observable<Blob> {

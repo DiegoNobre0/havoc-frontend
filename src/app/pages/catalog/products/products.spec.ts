@@ -397,4 +397,46 @@ describe('Products', () => {
       }),
     );
   });
+
+  it('opens product modal on name click and expands image lightbox on photo click', () => {
+    const prod: CatalogProduct = {
+      id: 'prod-img-1',
+      name: 'ALBUMINA 1KG NATURAL NATUROVOS REFIL',
+      brand: 'Naturovos',
+      sku: '536',
+      unit: 'UN',
+      price: 99.9,
+      stock: 29,
+      isActive: true,
+      barcodes: [],
+      controlsBatch: false,
+      imageUrl: 'https://example.com/albumina.png',
+    };
+    component.products.set([prod]);
+    component.isLoading.set(false);
+    fixture.detectChanges();
+
+    const thumbBtn = fixture.nativeElement.querySelector(
+      '.product-cell__thumb--zoomable',
+    ) as HTMLButtonElement | null;
+    expect(thumbBtn).toBeTruthy();
+    thumbBtn!.click();
+    fixture.detectChanges();
+    expect(component.expandedImageProduct()?.id).toBe('prod-img-1');
+    expect(fixture.nativeElement.querySelector('.image-lightbox-img')).toBeTruthy();
+
+    component.closeImagePreview();
+    fixture.detectChanges();
+    expect(component.expandedImageProduct()).toBeNull();
+
+    const nameBtn = fixture.nativeElement.querySelector(
+      '.product-cell__name-btn',
+    ) as HTMLButtonElement | null;
+    expect(nameBtn).toBeTruthy();
+    nameBtn!.click();
+    fixture.detectChanges();
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.isEditing()).toBe(true);
+    expect(component.currentId()).toBe('prod-img-1');
+  });
 });

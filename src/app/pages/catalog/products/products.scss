@@ -267,6 +267,19 @@
     justify-content: center;
     overflow: hidden;
     flex-shrink: 0;
+    padding: 0;
+
+    &--zoomable {
+      cursor: zoom-in;
+      transition:
+        border-color var(--ui-transition),
+        transform var(--ui-transition);
+
+      &:hover {
+        border-color: var(--ui-primary);
+        transform: scale(1.05);
+      }
+    }
   }
 
   &__img {
@@ -284,12 +297,30 @@
   &__info {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     min-width: 0;
   }
 
-  &__name {
+  &__name,
+  &__name-btn {
     color: var(--ui-text-primary);
     font-weight: 600;
+  }
+
+  &__name-btn {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--ui-transition);
+
+    &:hover {
+      color: var(--ui-primary);
+      text-decoration: underline;
+    }
   }
 
   &__unit {
@@ -464,22 +495,31 @@
   &__row {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--ui-space-4);
     width: 100%;
   }
 
   &__col {
-    flex: 1;
-    min-width: 140px;
+    flex: 1 1 200px;
+    min-width: min(200px, 100%);
+
+    .form-label {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px;
+      min-height: 22px;
+    }
 
     &--grow {
-      flex: 2;
-      min-width: 200px;
+      flex: 2 1 240px;
+      min-width: min(240px, 100%);
     }
 
     &--sm {
       width: 110px;
-      flex-grow: 0;
+      flex: 0 0 110px;
     }
   }
 
@@ -517,6 +557,20 @@
     width: 24px;
     height: 24px;
     color: var(--ui-text-muted);
+  }
+
+  &__fiscal-badge {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    margin-top: var(--ui-space-3);
+    padding: 0.65rem 0.9rem;
+    border-radius: var(--ui-radius-md);
+    border: 1px solid rgba(242, 185, 15, 0.45);
+    background: rgba(242, 185, 15, 0.12);
+    color: var(--havoc-yellow, #f2b90f);
+    font-size: 0.85rem;
+    font-weight: 600;
   }
 
   &__fiscal-fields {
@@ -612,6 +666,43 @@
   grid-column: 1 / -1;
 }
 
+.barcode-loading-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-radius: var(--ui-radius-md);
+  background: rgba(250, 204, 21, 0.08);
+  color: var(--ui-text-primary);
+  font-size: 0.8125rem;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  span {
+    color: var(--ui-text-muted);
+    font-size: 0.75rem;
+  }
+}
+
+.image-ai-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .sync-feedback {
   display: flex;
   align-items: center;
@@ -672,10 +763,6 @@
       flex-shrink: 0;
     }
   }
-}
-
-.input-prefix {
-  @include ui-input-prefix;
 }
 
 // Number control
@@ -1133,4 +1220,32 @@
   .source-summary {
     grid-template-columns: 1fr;
   }
+}
+
+.image-lightbox-card {
+  max-width: min(92vw, 640px);
+}
+
+.image-lightbox-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-space-5);
+  background: var(--ui-surface-2);
+}
+
+.image-lightbox-img {
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: var(--ui-radius-md);
+  background: #ffffff;
+}
+
+.image-lightbox-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-space-6);
+  border-top: 1px solid var(--ui-border);
 }

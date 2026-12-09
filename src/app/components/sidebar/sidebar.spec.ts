@@ -9,10 +9,12 @@ import {
   LucideAngularModule,
   MessageSquare,
   Package,
+  RotateCcw,
   Settings,
   ShoppingBag,
   ShoppingCart,
   Trello,
+  Users,
 } from 'lucide-angular';
 
 import { AuthService } from '../../services/auth.service';
@@ -21,7 +23,7 @@ import { Sidebar } from './sidebar';
 describe('Sidebar', () => {
   let component: Sidebar;
   let fixture: ComponentFixture<Sidebar>;
-  let role: 'ADMIN' | 'VISUALIZADOR';
+  let role: 'ADMIN' | 'OPERADOR' | 'VISUALIZADOR';
 
   beforeEach(async () => {
     role = 'ADMIN';
@@ -36,10 +38,12 @@ describe('Sidebar', () => {
           LogOut,
           MessageSquare,
           Package,
+          RotateCcw,
           Settings,
           ShoppingBag,
           ShoppingCart,
           Trello,
+          Users,
         }),
       ],
       providers: [
@@ -70,5 +74,17 @@ describe('Sidebar', () => {
     fixture = TestBed.createComponent(Sidebar);
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('a[href="/fiscal/documents"]')).toBeNull();
+  });
+
+  it('shows only PDV, Kanban and Atendimento to employees', async () => {
+    fixture.destroy();
+    role = 'OPERADOR';
+    fixture = TestBed.createComponent(Sidebar);
+    await fixture.whenStable();
+    const links = Array.from(
+      fixture.nativeElement.querySelectorAll('a[href]') as NodeListOf<HTMLAnchorElement>,
+      (link) => link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/pos', '/orders', '/whatsapp']);
   });
 });

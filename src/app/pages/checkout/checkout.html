@@ -2,8 +2,8 @@
 
   <!-- ─── 0. FAIXA PROMOCIONAL SUPERIOR ──────────────────────── -->
   <div class="top-promo-bar">
-    <span class="top-promo-badge">FRETE GRÁTIS</span>
-    <span class="top-promo-text">Acima de R$ 300 em Camaçari Sede · Entrega Expressa</span>
+    <span class="top-promo-badge">DELIVERY</span>
+    <span class="top-promo-text">Delivery para Camaçari Sede e Região · Entrega Rápida</span>
   </div>
 
   <!-- ─── 1. NAVBAR / HEADER SUPERIOR DA LOJA ─────────────────── -->
@@ -32,7 +32,7 @@
 
       <!-- Botão do Carrinho -->
       <div class="header-actions">
-        <button type="button" class="cart-pill-btn" (click)="toggleCartDrawer()" aria-label="Abrir carrinho">
+        <button type="button" class="cart-pill-btn" (click)="toggleCartDrawer()" aria-label="Sacola de compras">
           <div class="cart-icon-wrap">
             <lucide-icon name="shopping-bag"></lucide-icon>
             @if (cartCount() > 0) {
@@ -96,7 +96,7 @@
             <button type="button" class="menu-highlight-card is-dark" (click)="selectFromMenu('', 'product')">
               <span class="mh-eyebrow">— MAIS PROCURADOS</span>
               <strong>WHEY &amp; CREATINA</strong>
-              <span class="mh-offer">FRETE GRÁTIS <b>R$300</b></span>
+              <span class="mh-offer">DELIVERY <b>CAMAÇARI</b></span>
               <span class="mh-cta">
                 <span>COMPRAR</span>
                 <span class="mh-arrow-light"><lucide-icon name="arrow-right"></lucide-icon></span>
@@ -213,7 +213,7 @@
             <span class="hero-kicker-pill">HAVOC PERFORMANCE · CAMAÇARI - BA</span>
             <h1 class="hero-headline">SUPLEMENTOS ORIGINAIS PARA RESULTADO REAL</h1>
             <p class="hero-subcopy">
-              Frete grátis acima de <strong>R$ 300</strong> em Camaçari Sede (frete até R$ 15) ou retirada grátis na loja em 30 min.
+              Delivery para <strong>Camaçari Sede e Região</strong> ou retirada grátis na loja em 30 min.
             </p>
           </div>
 
@@ -221,8 +221,8 @@
             <div class="hero-benefit">
               <lucide-icon name="truck"></lucide-icon>
               <div>
-                <strong>FRETE GRÁTIS R$ 300</strong>
-                <span>Camaçari Sede (até R$ 15)</span>
+                <strong>DELIVERY NA REGIÃO</strong>
+                <span>Camaçari Sede e Região</span>
               </div>
             </div>
             <div class="hero-benefit">
@@ -268,7 +268,7 @@
             <div class="mobile-featured-track" #featuredCarousel (scroll)="onFeaturedScroll()">
               @for (item of bestSellers(); track item.type + item.id; let index = $index) {
                 <article class="featured-slide" [attr.data-featured-index]="index">
-                  <a class="featured-image" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
+                  <a class="featured-image" [attr.aria-label]="'Ver detalhes de ' + item.name" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
                     <span class="featured-badge">{{ discountPercent(item) ? ('-' + discountPercent(item) + '%') : 'TOP VENDA' }}</span>
                     @if (item.imageUrl) {
                       <img [src]="item.imageUrl" [alt]="item.name" loading="eager">
@@ -329,7 +329,7 @@
                     } @else if (item.sizeLabel) {
                       <span class="card-variant-tag">{{ item.sizeLabel }}</span>
                     }
-                    <a class="card-img-wrap" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
+                    <a class="card-img-wrap" [attr.aria-label]="'Ver detalhes de ' + item.name" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
                       @if (item.imageUrl) { <img [src]="item.imageUrl" [alt]="item.name" class="product-img" loading="lazy"> }
                       @else { <div class="product-placeholder-img"><lucide-icon [name]="item.type === 'kit' ? 'gift' : 'package'" class="placeholder-icon"></lucide-icon></div> }
                     </a>
@@ -411,7 +411,7 @@
                       <span class="card-variant-tag">{{ item.sizeLabel }}</span>
                     }
 
-                    <a class="card-img-wrap" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
+                    <a class="card-img-wrap" [attr.aria-label]="'Ver detalhes de ' + item.name" [routerLink]="['/', item.type === 'kit' ? 'kit' : 'produto', item.slug]">
                       @if (item.imageUrl) { <img [src]="item.imageUrl" [alt]="item.name" class="product-img" loading="lazy"> }
                       @else { <div class="product-placeholder-img"><lucide-icon [name]="item.type === 'kit' ? 'gift' : 'package'" class="placeholder-icon"></lucide-icon></div> }
                     </a>
@@ -532,6 +532,23 @@
                   ></textarea>
                 </div>
 
+                <div class="form-field col-full">
+                  <label class="save-customer-optin">
+                    <input
+                      type="checkbox"
+                      [checked]="saveCustomerData()"
+                      (change)="toggleSaveCustomerData($event)"
+                    />
+                    <span>
+                      <strong>Salvar meus dados para próximas compras</strong>
+                      <small>Na próxima compra, basta informar seu telefone e CPF para preencher tudo automaticamente.</small>
+                    </span>
+                  </label>
+                  @if (customerAutoFilled()) {
+                    <span class="autofill-badge">Dados preenchidos automaticamente do seu cadastro.</span>
+                  }
+                </div>
+
               </form>
             </div>
 
@@ -550,8 +567,9 @@
               <!-- Seleção de Modalidade -->
               <div class="delivery-options-grid">
                 
-                <div 
+                <button type="button"
                   class="delivery-card-option" 
+                  [attr.aria-pressed]="deliveryMethod() === 'DELIVERY'"
                   [class.selected]="deliveryMethod() === 'DELIVERY'"
                   (click)="setDeliveryMethod('DELIVERY')"
                 >
@@ -564,20 +582,17 @@
                     <span>Receba em casa com envio rápido</span>
                     <span class="shipping-tag">
                       @if (selectedShippingRegion(); as rule) {
-                        @if (hasFreeShipping() && isFreeShippingEligibleRegion()) {
-                          GRÁTIS (Sede ≥ R$300) • {{ rule.region }}
-                        } @else {
-                          R${{ rule.price | number:'1.2-2' }} • {{ rule.region }}
-                        }
+                        R${{ rule.price | number:'1.2-2' }} • {{ rule.region }}
                       } @else {
                         Selecione seu bairro
                       }
                     </span>
                   </div>
-                </div>
+                </button>
 
-                <div 
+                <button type="button"
                   class="delivery-card-option" 
+                  [attr.aria-pressed]="deliveryMethod() === 'PICKUP'"
                   [class.selected]="deliveryMethod() === 'PICKUP'"
                   (click)="setDeliveryMethod('PICKUP')"
                 >
@@ -590,7 +605,7 @@
                     <span>Grátis • Pronto em até 30 min</span>
                     <span class="shipping-tag tag-free">100% Gratuito</span>
                   </div>
-                </div>
+                </button>
 
               </div>
 
@@ -622,10 +637,6 @@
                         }
                         <option value="custom">Meu bairro não está na lista</option>
                       </select>
-
-                      @if (selectedShippingRegion(); as rule) {
-                        <span class="shipping-result">{{ rule.name }} • entrega em até {{ rule.estimatedDays }} dia(s)</span>
-                      }
                     </div>
 
                     @if (isCustomNeighborhood()) {
@@ -977,11 +988,7 @@
           @if (deliveryMethod() === 'PICKUP') {
             <span class="text-success font-bold">GRÁTIS</span>
           } @else if (selectedShippingRegion() || isCustomNeighborhood()) {
-            @if (hasFreeShipping() && isFreeShippingEligibleRegion()) {
-              <span class="text-success font-bold">GRÁTIS (Camaçari Sede)</span>
-            } @else {
-              <span>R${{ effectiveShipping() | number:'1.2-2' }}</span>
-            }
+            <span>R${{ effectiveShipping() | number:'1.2-2' }}</span>
           } @else {
             <span>A calcular</span>
           }
@@ -1050,21 +1057,9 @@
 
         <div class="drawer-free-shipping-box">
           <div class="fs-copy">
-            @if (hasFreeShipping()) {
-              <strong>VOCÊ GANHOU <span class="fs-accent">FRETE GRÁTIS</span> EM CAMAÇARI SEDE!</strong>
-            } @else {
-              <span>FALTAM <strong class="fs-accent">R$ {{ freeShippingRemaining() | number:'1.2-2' }}</strong> PARA O <strong class="fs-accent">FRETE GRÁTIS</strong></span>
-            }
+            <strong>DELIVERY PARA <span class="fs-accent">CAMAÇARI SEDE E REGIÃO</span></strong>
           </div>
-          <div class="fs-progress-row">
-            <div class="fs-track">
-              <div class="fs-fill" [style.width.%]="freeShippingProgress()"></div>
-            </div>
-            <span class="fs-milestone" [class.reached]="hasFreeShipping()">
-              <lucide-icon name="truck"></lucide-icon>
-            </span>
-          </div>
-          <span class="fs-caption">CAMAÇARI SEDE (FRETE ATÉ R$ 15) · PEDIDOS A PARTIR DE R$ 300</span>
+          <span class="fs-caption">ENTREGA NO SEU BAIRRO OU RETIRADA NA LOJA</span>
         </div>
 
         <div class="drawer-body">
@@ -1163,7 +1158,7 @@
             <div class="drawer-subtotal-row">
               <div>
                 <span>Total estimado</span>
-                <small>Frete grátis a partir de R$ 300 em Camaçari Sede</small>
+                <small>Delivery para Camaçari Sede e Região</small>
               </div>
               <strong>R$ {{ subtotal() | number:'1.2-2' }}</strong>
             </div>

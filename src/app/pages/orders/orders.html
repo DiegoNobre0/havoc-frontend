@@ -167,12 +167,7 @@
               </div>
             }
 
-            @if (
-              selectedOrder()!.channel?.toUpperCase() === 'POS' ||
-              isFiscalLoading() ||
-              fiscalDocument()
-            ) {
-              <section class="fiscal-card">
+            <section class="fiscal-card">
                 <header class="fiscal-card__header">
                   <div>
                     <span class="fiscal-card__eyebrow">Documento fiscal</span>
@@ -182,6 +177,19 @@
                     <span class="fiscal-status" [attr.data-status]="document.status.toUpperCase()">
                       {{ fiscalStatusLabel(document) }}
                     </span>
+                  } @else if (canIssueFiscal()) {
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn--primary ui-btn--sm"
+                      (click)="issueFiscal()"
+                      [disabled]="fiscalActionInProgress()"
+                    >
+                      <lucide-icon
+                        [name]="isIssuingFiscal() ? 'loader-circle' : 'receipt-text'"
+                        [class.spin]="isIssuingFiscal()"
+                      ></lucide-icon>
+                      {{ isIssuingFiscal() ? 'Emitindo...' : 'Emitir NFC-e' }}
+                    </button>
                   }
                 </header>
 
@@ -355,7 +363,6 @@
                   </div>
                 }
               </section>
-            }
 
             @if (getNextActionLabel(selectedOrder()!.status)) {
               <button

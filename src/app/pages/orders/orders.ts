@@ -79,11 +79,13 @@ export class Orders implements OnInit, OnDestroy {
   cancelReason = signal('');
   fiscalDocument = signal<FiscalDocument | null>(null);
   isFiscalLoading = signal(false);
+  isIssuingFiscal = signal(false);
   isReconcilingFiscal = signal(false);
   isCancellingFiscal = signal(false);
   isRetryingFiscal = signal(false);
   downloadingFiscal = signal<'pdf' | 'xml' | 'cancellation-pdf' | 'cancellation-xml' | null>(null);
   isAdmin = computed(() => this.authService.currentUser()?.role === 'ADMIN');
+  canManageFiscal = computed(() => this.authService.currentUser()?.role !== 'VISUALIZADOR');
   refreshTimer?: ReturnType<typeof setInterval>;
 
   columns = signal<KanbanColumn[]>([
@@ -249,9 +251,7 @@ export class Orders implements OnInit, OnDestroy {
         this.selectedOrder.set(fullOrder);
         this.isDetailOpen.set(true);
         this.fiscalDocument.set(null);
-        if (!fullOrder.channel || fullOrder.channel.toUpperCase() === 'POS') {
-          this.loadFiscalDocument(fullOrder.id);
-        }
+        this.loadFiscalDocument(fullOrder.id);
       },
       error: (error) =>
         this.showError(this.errorMessage(error, 'Não foi possível abrir o pedido.')),
@@ -438,8 +438,38 @@ export class Orders implements OnInit, OnDestroy {
     return Boolean(document?.canRetry && document.status.toUpperCase() === 'REJECTED');
   }
 
+  canIssueFiscal(): boolean {
+    const order = this.selectedOrder();
+    if (!order || !this.canManageFiscal() || this.fiscalDocument() || this.isFiscalLoading()) {
+      return false;
+    }
+    return ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(order.status);
+  }
+
+  issueFiscal(): void {
+    const order = this.selectedOrder();
+    if (!order || !this.canIssueFiscal() || this.fiscalActionInProgress()) return;
+    this.isIssuingFiscal.set(true);
+    this.fiscalService.issueOrder(order.id).subscribe({
+      next: (document) => {
+        this.fiscalDocument.set(document);
+        this.isIssuingFiscal.set(false);
+        this.showSuccess('NFC-e emitida para o pedido.');
+      },
+      error: (error) => {
+        this.isIssuingFiscal.set(false);
+        this.showError(this.errorMessage(error, 'Não foi possível emitir a NFC-e.'));
+      },
+    });
+  }
+
   fiscalActionInProgress(): boolean {
-    return this.isReconcilingFiscal() || this.isCancellingFiscal() || this.isRetryingFiscal();
+    return (
+      this.isIssuingFiscal() ||
+      this.isReconcilingFiscal() ||
+      this.isCancellingFiscal() ||
+      this.isRetryingFiscal()
+    );
   }
 
   fiscalStatusLabel(document: FiscalDocument): string {

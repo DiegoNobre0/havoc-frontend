@@ -10,7 +10,7 @@
       <input
         type="file"
         #pdfInput
-        accept="application/pdf"
+        accept=".pdf,.html,.htm,application/pdf,text/html"
         style="display: none"
         (change)="onPdfSelected($event)"
       />
@@ -22,7 +22,7 @@
           Processando...
         } @else {
           <lucide-icon name="file-up" class="btn-icon"></lucide-icon>
-          Importar PDF
+          Importar CLIPP
         }
       </button>
 
@@ -155,22 +155,37 @@
               <tr class="data-table__row data-table__row--hoverable">
                 <td class="data-table__td">
                   <div class="product-cell">
-                    <div class="product-cell__thumb">
-                      @if (product.imageUrl) {
+                    @if (product.imageUrl) {
+                      <button
+                        type="button"
+                        class="product-cell__thumb product-cell__thumb--zoomable"
+                        (click)="openImagePreview(product)"
+                        title="Ampliar foto"
+                        [attr.aria-label]="'Ampliar foto de ' + product.name"
+                      >
                         <img
                           [src]="product.imageUrl"
                           class="product-cell__img"
                           [alt]="product.name"
                         />
-                      } @else {
+                      </button>
+                    } @else {
+                      <div class="product-cell__thumb">
                         <lucide-icon
                           name="package"
                           class="product-cell__placeholder-icon"
                         ></lucide-icon>
-                      }
-                    </div>
+                      </div>
+                    }
                     <div class="product-cell__info">
-                      <span class="product-cell__name">{{ product.name }}</span>
+                      <button
+                        type="button"
+                        class="product-cell__name-btn"
+                        (click)="openModal(product)"
+                        title="Abrir dados do produto"
+                      >
+                        {{ product.name }}
+                      </button>
                       <span class="product-cell__unit"
                         >{{ product.sku ? 'SKU ' + product.sku + ' · ' : ''
                         }}{{ product.unit }}</span
@@ -652,16 +667,22 @@
                 </div>
               </div>
 
-              @if (barcodeLookupMessage()) {
+              @if (isLookingUpBarcode()) {
+                <div class="barcode-loading-banner" role="status" aria-live="polite">
+                  <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
+                  <div>
+                    <strong>Consultando código de barras...</strong>
+                    <span>Buscando nome com marca, foto validada por IA, tabela nutricional e modo de uso.</span>
+                  </div>
+                </div>
+              } @else if (barcodeLookupMessage()) {
                 <div
                   class="sync-feedback"
-                  [class.sync-feedback--success]="!barcodeLookupError() && !isLookingUpBarcode()"
+                  [class.sync-feedback--success]="!barcodeLookupError()"
                   [class.sync-feedback--error]="barcodeLookupError()"
                   role="status"
                 >
-                  @if (isLookingUpBarcode()) {
-                    <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
-                  } @else if (barcodeLookupError()) {
+                  @if (barcodeLookupError()) {
                     <lucide-icon name="alert-triangle" class="btn-icon"></lucide-icon>
                   } @else {
                     <lucide-icon name="check-circle" class="btn-icon"></lucide-icon>
@@ -683,16 +704,34 @@
                       <strong>{{ previewFacts.servingSize }}</strong>
                     </div>
                   }
+                  @if (previewFacts.servingsPerContainer) {
+                    <div>
+                      <span class="source-summary__label">Rendimento</span>
+                      <strong>{{ previewFacts.servingsPerContainer }}</strong>
+                    </div>
+                  }
                   @if (previewFacts.nutritionFacts?.length) {
                     <div>
                       <span class="source-summary__label">Tabela nutricional</span>
                       <strong>{{ previewFacts.nutritionFacts!.length }} nutrientes prontos para salvar</strong>
                     </div>
                   }
+                  @if (previewFacts.usageInstructions) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Modo de uso</span>
+                      <span>{{ previewFacts.usageInstructions }}</span>
+                    </div>
+                  }
                   @if (previewFacts.ingredients) {
                     <div class="barcode-facts-wide">
                       <span class="source-summary__label">Ingredientes</span>
                       <span>{{ previewFacts.ingredients }}</span>
+                    </div>
+                  }
+                  @if (previewFacts.allergenStatement) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Alergênicos</span>
+                      <span>{{ previewFacts.allergenStatement }}</span>
                     </div>
                   }
                 </div>
@@ -743,6 +782,42 @@
                       <span>{{ retrievedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
                     </div>
                   }
+                  @if (currentFacts()?.servingSize; as servingSize) {
+                    <div>
+                      <span class="source-summary__label">Porção</span>
+                      <strong>{{ servingSize }}</strong>
+                    </div>
+                  }
+                  @if (currentFacts()?.servingsPerContainer; as servingsPerContainer) {
+                    <div>
+                      <span class="source-summary__label">Rendimento</span>
+                      <strong>{{ servingsPerContainer }}</strong>
+                    </div>
+                  }
+                  @if (currentFacts()?.nutritionFacts?.length; as nutritionCount) {
+                    <div>
+                      <span class="source-summary__label">Tabela nutricional</span>
+                      <strong>{{ nutritionCount }} nutrientes cadastrados</strong>
+                    </div>
+                  }
+                  @if (currentFacts()?.usageInstructions; as usageInstructions) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Modo de uso</span>
+                      <span>{{ usageInstructions }}</span>
+                    </div>
+                  }
+                  @if (currentFacts()?.ingredients; as ingredients) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Ingredientes</span>
+                      <span>{{ ingredients }}</span>
+                    </div>
+                  }
+                  @if (currentFacts()?.allergenStatement; as allergens) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Alergênicos</span>
+                      <span>{{ allergens }}</span>
+                    </div>
+                  }
                 </div>
               }
             </div>
@@ -766,7 +841,7 @@
                   />
                 </label>
               } @else {
-                <div style="display: flex; gap: 1rem">
+                <div style="display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap">
                   <div class="image-thumb" style="width: 120px; height: 120px">
                     <img [src]="imagePreview()" class="image-thumb__img" alt="Preview do Produto" />
                     <div class="image-thumb__overlay">
@@ -775,6 +850,12 @@
                       </button>
                     </div>
                   </div>
+                  @if (imageValidatedByAi()) {
+                    <span class="image-ai-badge">
+                      <lucide-icon name="check-circle" class="btn-icon"></lucide-icon>
+                      Foto validada por IA
+                    </span>
+                  }
                 </div>
               }
             </div>
@@ -1043,6 +1124,12 @@
               </button>
 
               @if (showFiscal()) {
+                @if (fiscalAutoFilled()) {
+                  <div class="product-form__fiscal-badge">
+                    <lucide-icon name="badge-check"></lucide-icon>
+                    <span>Impostos preenchidos — Simples Nacional ME</span>
+                  </div>
+                }
                 <div class="product-form__row product-form__fiscal-fields">
                   <div class="form-field product-form__col">
                     <label class="form-label">NCM</label>
@@ -1156,10 +1243,13 @@
               <button type="button" (click)="closeModal()" class="btn-cancel">Cancelar</button>
               <button
                 type="submit"
-                [disabled]="productForm.invalid || isSaving()"
+                [disabled]="productForm.invalid || isSaving() || isLookingUpBarcode()"
                 class="btn-primary"
               >
-                @if (isSaving()) {
+                @if (isLookingUpBarcode()) {
+                  <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
+                  Buscando dados...
+                } @else if (isSaving()) {
                   <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
                   Salvando...
                 } @else {
@@ -1170,6 +1260,51 @@
             </div>
           </form>
         }
+      </div>
+    </div>
+  }
+
+  @if (expandedImageProduct(); as preview) {
+    <div class="modal-overlay image-lightbox-overlay" (click)="closeImagePreview()">
+      <div
+        class="modal-card image-lightbox-card"
+        (click)="$event.stopPropagation()"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div class="modal-header">
+          <div class="modal-header__info">
+            <h2 class="modal-header__title">{{ preview.name }}</h2>
+            <p class="modal-header__subtitle">
+              {{ preview.brand ? preview.brand + ' · ' : ''
+              }}{{ preview.sku ? 'SKU ' + preview.sku : preview.unit }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="closeImagePreview()"
+            class="modal-header__close"
+            aria-label="Fechar foto"
+          >
+            <lucide-icon name="x" class="action-btn__icon"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="image-lightbox-body">
+          <img [src]="preview.imageUrl!" [alt]="preview.name" class="image-lightbox-img" />
+        </div>
+
+        <div class="image-lightbox-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="closeImagePreview(); openModal(preview)"
+          >
+            <lucide-icon name="pencil" class="btn-icon"></lucide-icon>
+            Editar produto
+          </button>
+          <button type="button" class="btn-primary" (click)="closeImagePreview()">Fechar</button>
+        </div>
       </div>
     </div>
   }

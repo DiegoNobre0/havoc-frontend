@@ -483,12 +483,28 @@
   gap: var(--ui-space-3);
 }
 
+.fiscal-grid:not(.fiscal-grid--credentials) .form-field {
+  > .nexora-input,
+  > .havoc-select {
+    margin-top: auto;
+  }
+}
+
 .fiscal-span-2 {
   grid-column: span 2;
 }
 .fiscal-grid--numbers {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: var(--ui-space-4);
+
+  .form-field > .form-label {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+}
+
+.fiscal-grid--credentials {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .environment-picker {
@@ -503,6 +519,19 @@
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-md);
     cursor: pointer;
+    transition:
+      border-color var(--ui-transition),
+      background var(--ui-transition);
+  }
+  input[type='radio'] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--ui-warning);
+  }
+  .environment-option--production input[type='radio'] {
+    accent-color: var(--ui-danger);
   }
   span {
     display: flex;
@@ -549,6 +578,88 @@
 .fiscal-file + small {
   color: var(--ui-text-muted);
 }
+
+.credential-stack {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+
+.credential-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  strong {
+    font-size: 0.86rem;
+  }
+
+  small {
+    color: var(--ui-text-muted);
+    font-size: 0.75rem;
+  }
+}
+
+.credential-status--success {
+  border-color: var(--ui-success-border);
+  background: var(--ui-success-bg);
+
+  strong {
+    color: var(--ui-success);
+  }
+}
+
+.credential-status--warning {
+  border-color: var(--ui-warning-border);
+  background: var(--ui-warning-bg);
+
+  strong {
+    color: var(--ui-warning);
+  }
+}
+
+.credential-status--danger {
+  border-color: var(--ui-danger-border);
+  background: var(--ui-danger-bg);
+
+  strong {
+    color: var(--ui-danger);
+  }
+}
+
+.credential-replace,
+.credential-cancel {
+  border: 0;
+  color: var(--ui-primary);
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.credential-replace {
+  flex: 0 0 auto;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--ui-radius-sm);
+}
+
+.credential-cancel {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0;
+}
+
 .fiscal-error {
   margin-top: var(--ui-space-3);
   padding: var(--ui-space-3);
@@ -573,9 +684,14 @@
   }
 }
 
-@media (max-width: 800px) {
-  .fiscal-grid,
+@media (max-width: 1020px) {
   .fiscal-grid--numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .fiscal-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -588,6 +704,7 @@
   }
   .fiscal-grid,
   .fiscal-grid--numbers,
+  .fiscal-grid--credentials,
   .environment-picker {
     grid-template-columns: 1fr;
   }
@@ -597,7 +714,121 @@
   .fiscal-section {
     padding: var(--ui-space-4);
   }
+  .credential-status {
+    align-items: flex-start;
+    flex-direction: column;
+  }
   .fiscal-actions button {
     width: 100%;
+  }
+}
+
+.fees-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.fees-channel-switch {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-elevated);
+
+  &__btn {
+    border: none;
+    background: transparent;
+    color: var(--ui-text-secondary);
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--ui-radius-sm);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &--active {
+      background: var(--havoc-yellow, #f2b90f);
+      color: #0a0a0a;
+    }
+  }
+}
+
+.fees-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--ui-space-4);
+}
+
+.fees-card,
+.fees-credit-box {
+  padding: var(--ui-space-4);
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-elevated);
+}
+
+.fees-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ui-space-3);
+  }
+}
+
+.fees-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.fees-preview {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ui-text-secondary);
+}
+
+.fees-credit-box h3 {
+  margin: 0 0 var(--ui-space-3);
+  font-size: 1rem;
+}
+
+.fees-table-wrap {
+  overflow-x: auto;
+}
+
+.fees-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--ui-border-subtle);
+    text-align: left;
+    font-size: 0.88rem;
+  }
+
+  &__input {
+    max-width: 120px;
+  }
+
+  &__sim {
+    color: var(--ui-text-secondary);
+    white-space: nowrap;
   }
 }

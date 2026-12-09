@@ -60,6 +60,8 @@ export class Dashboard implements OnInit {
 
   // Sinais de métricas
   revenue = signal(0);
+  paymentFeesToday = signal(0);
+  netRevenueToday = signal(0);
   ordersToday = signal(0);
   pendingOrders = signal(0);
   newCustomers = signal(0);
@@ -92,6 +94,12 @@ export class Dashboard implements OnInit {
     this.dashboardService.getSummary().subscribe({
       next: (res) => {
         this.revenue.set(Number(res.revenueToday) || 0);
+        this.paymentFeesToday.set(Number(res.paymentFeesToday) || 0);
+        this.netRevenueToday.set(
+          res.netRevenueToday !== undefined
+            ? Number(res.netRevenueToday)
+            : Number(res.revenueToday) || 0,
+        );
         this.ordersToday.set(res.ordersToday || 0);
         this.pendingOrders.set(res.pendingOrders || 0);
         this.newCustomers.set(res.newCustomers || 0);
