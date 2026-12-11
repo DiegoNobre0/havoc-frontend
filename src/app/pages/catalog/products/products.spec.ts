@@ -439,4 +439,22 @@ describe('Products', () => {
     expect(component.isEditing()).toBe(true);
     expect(component.currentId()).toBe('prod-img-1');
   });
+
+  it('exibe código de barras na primeira seção do modal e pré-visualiza tabela nutricional do lookup', () => {
+    component.openModal();
+    fixture.detectChanges();
+
+    const firstSection = fixture.nativeElement.querySelector('.product-form__section') as HTMLElement | null;
+    expect(firstSection).toBeTruthy();
+    expect(firstSection!.querySelector('[formControlName="barcode"]')).toBeTruthy();
+
+    component.productForm.patchValue({ barcode: '7891234567895' });
+    component.lookupByBarcode();
+    fixture.detectChanges();
+
+    const tableRows = fixture.nativeElement.querySelectorAll('.admin-nutrition-preview tbody tr');
+    expect(tableRows.length).toBe(1);
+    expect(tableRows[0].textContent).toContain('Proteínas');
+    expect(tableRows[0].textContent).toContain('24 g');
+  });
 });

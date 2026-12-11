@@ -482,6 +482,158 @@
         @if (isModalOpen()) {
           <form [formGroup]="productForm" (ngSubmit)="onSubmit()" class="product-form">
             <div class="product-form__section">
+              <p class="product-form__section-label">Código de Barras &amp; Busca Automática</p>
+              <p class="official-data__hint">
+                Bipe ou digite o código de barras para preencher automaticamente nome, marca,
+                categoria, foto, tabela nutricional e dados fiscais.
+              </p>
+
+              <div class="product-form__row">
+                <div class="form-field product-form__col--grow">
+                  <label class="form-label"
+                    >Código de barras principal
+                    <span class="form-label--optional">(GTIN/EAN/UPC)</span></label
+                  >
+                  <div class="barcode-lookup-row">
+                    <input
+                      type="text"
+                      formControlName="barcode"
+                      inputmode="numeric"
+                      class="nexora-input"
+                      placeholder="Bipe ou digite o código (ex: 7891234567895)"
+                      maxlength="14"
+                      (keydown.enter)="lookupByBarcode($event)"
+                    />
+                    <button
+                      type="button"
+                      class="btn-secondary barcode-lookup-btn"
+                      (click)="lookupByBarcode($event)"
+                      [disabled]="isLookingUpBarcode()"
+                    >
+                      <lucide-icon
+                        [name]="isLookingUpBarcode() ? 'refresh-cw' : 'sparkles'"
+                        class="btn-icon"
+                        [class.btn-icon--spin]="isLookingUpBarcode()"
+                      ></lucide-icon>
+                      {{ isLookingUpBarcode() ? 'Buscando...' : 'Buscar com IA' }}
+                    </button>
+                  </div>
+                  @if (
+                    productForm.controls.barcode.hasError('invalidBarcode') &&
+                    productForm.controls.barcode.touched
+                  ) {
+                    <p class="form-error">
+                      Código inválido. Confira os dígitos e o checksum GTIN/EAN/UPC.
+                    </p>
+                  }
+                </div>
+
+                <div class="form-field product-form__col">
+                  <label class="form-label"
+                    >SKU <span class="form-label--optional">(opcional)</span></label
+                  >
+                  <input
+                    type="text"
+                    formControlName="sku"
+                    class="nexora-input"
+                    placeholder="Ex: WHEY-900-CHO"
+                  />
+                </div>
+              </div>
+
+              @if (isLookingUpBarcode()) {
+                <div class="barcode-loading-banner" role="status" aria-live="polite">
+                  <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
+                  <div>
+                    <strong>Consultando código de barras...</strong>
+                    <span>Buscando nome com marca, foto validada por IA, tabela nutricional e modo de uso.</span>
+                  </div>
+                </div>
+              } @else if (barcodeLookupMessage()) {
+                <div
+                  class="sync-feedback"
+                  [class.sync-feedback--success]="!barcodeLookupError()"
+                  [class.sync-feedback--error]="barcodeLookupError()"
+                  role="status"
+                >
+                  @if (barcodeLookupError()) {
+                    <lucide-icon name="alert-triangle" class="btn-icon"></lucide-icon>
+                  } @else {
+                    <lucide-icon name="check-circle" class="btn-icon"></lucide-icon>
+                  }
+                  <span>
+                    {{ barcodeLookupMessage() }}
+                    @if (barcodeLookupSourceLabel()) {
+                      <strong class="barcode-source-pill">{{ barcodeLookupSourceLabel() }}</strong>
+                    }
+                  </span>
+                </div>
+              }
+
+              @if (pendingLabelFacts(); as previewFacts) {
+                <div class="source-summary">
+                  @if (previewFacts.servingSize) {
+                    <div>
+                      <span class="source-summary__label">Porção extraída</span>
+                      <strong>{{ previewFacts.servingSize }}</strong>
+                    </div>
+                  }
+                  @if (previewFacts.servingsPerContainer) {
+                    <div>
+                      <span class="source-summary__label">Rendimento</span>
+                      <strong>{{ previewFacts.servingsPerContainer }}</strong>
+                    </div>
+                  }
+                  @if (previewFacts.nutritionFacts?.length) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">
+                        Tabela nutricional ({{ previewFacts.nutritionFacts!.length }} nutrientes prontos para salvar)
+                      </span>
+                      <div class="admin-nutrition-preview">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Nutriente</th>
+                              <th>Quantidade</th>
+                              <th>%VD*</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (row of previewFacts.nutritionFacts!; track row.nutrient) {
+                              <tr>
+                                <td>{{ row.nutrient }}</td>
+                                <td>{{ row.amount }}</td>
+                                <td>{{ row.dailyValuePercent !== null && row.dailyValuePercent !== undefined ? row.dailyValuePercent + '%' : '—' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  }
+                  @if (previewFacts.usageInstructions) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Modo de uso</span>
+                      <span>{{ previewFacts.usageInstructions }}</span>
+                    </div>
+                  }
+                  @if (previewFacts.ingredients) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Ingredientes</span>
+                      <span>{{ previewFacts.ingredients }}</span>
+                    </div>
+                  }
+                  @if (previewFacts.allergenStatement) {
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">Alergênicos</span>
+                      <span>{{ previewFacts.allergenStatement }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="product-form__section">
               <p class="product-form__section-label">Identificação</p>
 
               <div class="product-form__row">
@@ -615,128 +767,6 @@
                 </div>
               </div>
 
-              <div class="product-form__row">
-                <div class="form-field product-form__col">
-                  <label class="form-label"
-                    >SKU <span class="form-label--optional">(opcional)</span></label
-                  >
-                  <input
-                    type="text"
-                    formControlName="sku"
-                    class="nexora-input"
-                    placeholder="Ex: WHEY-900-CHO"
-                  />
-                </div>
-                <div class="form-field product-form__col--grow">
-                  <label class="form-label"
-                    >Código de barras principal
-                    <span class="form-label--optional">(GTIN/EAN/UPC)</span></label
-                  >
-                  <div class="barcode-lookup-row">
-                    <input
-                      type="text"
-                      formControlName="barcode"
-                      inputmode="numeric"
-                      class="nexora-input"
-                      placeholder="Bipe ou digite o código (ex: 7891234567895)"
-                      maxlength="14"
-                      (keydown.enter)="lookupByBarcode($event)"
-                    />
-                    <button
-                      type="button"
-                      class="btn-secondary barcode-lookup-btn"
-                      (click)="lookupByBarcode($event)"
-                      [disabled]="isLookingUpBarcode()"
-                    >
-                      <lucide-icon
-                        [name]="isLookingUpBarcode() ? 'refresh-cw' : 'sparkles'"
-                        class="btn-icon"
-                        [class.btn-icon--spin]="isLookingUpBarcode()"
-                      ></lucide-icon>
-                      {{ isLookingUpBarcode() ? 'Buscando...' : 'Buscar com IA' }}
-                    </button>
-                  </div>
-                  @if (
-                    productForm.controls.barcode.hasError('invalidBarcode') &&
-                    productForm.controls.barcode.touched
-                  ) {
-                    <p class="form-error">
-                      Código inválido. Confira os dígitos e o checksum GTIN/EAN/UPC.
-                    </p>
-                  }
-                </div>
-              </div>
-
-              @if (isLookingUpBarcode()) {
-                <div class="barcode-loading-banner" role="status" aria-live="polite">
-                  <lucide-icon name="refresh-cw" class="btn-icon btn-icon--spin"></lucide-icon>
-                  <div>
-                    <strong>Consultando código de barras...</strong>
-                    <span>Buscando nome com marca, foto validada por IA, tabela nutricional e modo de uso.</span>
-                  </div>
-                </div>
-              } @else if (barcodeLookupMessage()) {
-                <div
-                  class="sync-feedback"
-                  [class.sync-feedback--success]="!barcodeLookupError()"
-                  [class.sync-feedback--error]="barcodeLookupError()"
-                  role="status"
-                >
-                  @if (barcodeLookupError()) {
-                    <lucide-icon name="alert-triangle" class="btn-icon"></lucide-icon>
-                  } @else {
-                    <lucide-icon name="check-circle" class="btn-icon"></lucide-icon>
-                  }
-                  <span>
-                    {{ barcodeLookupMessage() }}
-                    @if (barcodeLookupSourceLabel()) {
-                      <strong class="barcode-source-pill">{{ barcodeLookupSourceLabel() }}</strong>
-                    }
-                  </span>
-                </div>
-              }
-
-              @if (pendingLabelFacts(); as previewFacts) {
-                <div class="source-summary">
-                  @if (previewFacts.servingSize) {
-                    <div>
-                      <span class="source-summary__label">Porção extraída</span>
-                      <strong>{{ previewFacts.servingSize }}</strong>
-                    </div>
-                  }
-                  @if (previewFacts.servingsPerContainer) {
-                    <div>
-                      <span class="source-summary__label">Rendimento</span>
-                      <strong>{{ previewFacts.servingsPerContainer }}</strong>
-                    </div>
-                  }
-                  @if (previewFacts.nutritionFacts?.length) {
-                    <div>
-                      <span class="source-summary__label">Tabela nutricional</span>
-                      <strong>{{ previewFacts.nutritionFacts!.length }} nutrientes prontos para salvar</strong>
-                    </div>
-                  }
-                  @if (previewFacts.usageInstructions) {
-                    <div class="barcode-facts-wide">
-                      <span class="source-summary__label">Modo de uso</span>
-                      <span>{{ previewFacts.usageInstructions }}</span>
-                    </div>
-                  }
-                  @if (previewFacts.ingredients) {
-                    <div class="barcode-facts-wide">
-                      <span class="source-summary__label">Ingredientes</span>
-                      <span>{{ previewFacts.ingredients }}</span>
-                    </div>
-                  }
-                  @if (previewFacts.allergenStatement) {
-                    <div class="barcode-facts-wide">
-                      <span class="source-summary__label">Alergênicos</span>
-                      <span>{{ previewFacts.allergenStatement }}</span>
-                    </div>
-                  }
-                </div>
-              }
-
               @if (!isEditing()) {
                 <p class="official-data__notice">
                   A busca automática será iniciada ao salvar o produto.
@@ -795,9 +825,30 @@
                     </div>
                   }
                   @if (currentFacts()?.nutritionFacts?.length; as nutritionCount) {
-                    <div>
-                      <span class="source-summary__label">Tabela nutricional</span>
-                      <strong>{{ nutritionCount }} nutrientes cadastrados</strong>
+                    <div class="barcode-facts-wide">
+                      <span class="source-summary__label">
+                        Tabela nutricional ({{ nutritionCount }} nutrientes cadastrados)
+                      </span>
+                      <div class="admin-nutrition-preview">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Nutriente</th>
+                              <th>Quantidade</th>
+                              <th>%VD*</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (row of currentFacts()!.nutritionFacts!; track row.name) {
+                              <tr>
+                                <td>{{ row.name }}</td>
+                                <td>{{ row.amount }}</td>
+                                <td>{{ row.dailyValue || '—' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   }
                   @if (currentFacts()?.usageInstructions; as usageInstructions) {

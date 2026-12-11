@@ -26,6 +26,8 @@ describe('Pos', () => {
     getCurrentSession: ReturnType<typeof vi.fn>;
     getShippingRules: ReturnType<typeof vi.fn>;
     createSale: ReturnType<typeof vi.fn>;
+    closeSession: ReturnType<typeof vi.fn>;
+    printSession: ReturnType<typeof vi.fn>;
   };
   let fiscalService: {
     issueOrder: ReturnType<typeof vi.fn>;
@@ -73,6 +75,47 @@ describe('Pos', () => {
       createSale: vi.fn(() =>
         of({ order: { id: 'sale-1', code: 'HAV-PDV-123', total: 50 }, session: null }),
       ),
+      closeSession: vi.fn(() =>
+        of({
+          id: 'session-1',
+          status: 'CLOSED',
+          openingBalance: 100,
+          expectedBalance: 350,
+          countedBalance: 350,
+          difference: 0,
+          blindClose: false,
+          openedAt: '2026-12-10T12:00:00.000Z',
+          closedAt: '2026-12-10T20:00:00.000Z',
+          openedBy: { id: 'u1', name: 'Havoc Adm' },
+          closedBy: { id: 'u1', name: 'Havoc Adm' },
+          summary: { supplies: 50, withdrawals: 0, cashSales: 200, refunds: 0, adjustments: 0 },
+          salesSummary: {
+            ordersCount: 4,
+            cancelledCount: 0,
+            itemsCount: 7,
+            subtotal: 600,
+            discount: 20,
+            shipping: 0,
+            grossTotal: 580,
+            paymentFees: 12.5,
+            netTotal: 567.5,
+            cashChangeTotal: 15,
+            byMethod: { cash: 200, pix: 180, debit: 100, credit: 100 },
+          },
+          paymentConference: {
+            cash: { expected: 350, counted: 350, difference: 0 },
+            pix: { expected: 180, counted: 180, difference: 0 },
+            debit: { expected: 100, counted: 100, difference: 0 },
+            credit: { expected: 100, counted: 100, difference: 0 },
+            totalExpected: 730,
+            totalCounted: 730,
+            totalDifference: 0,
+            hasDiscrepancy: false,
+            blindClose: false,
+          },
+        }),
+      ),
+      printSession: vi.fn(() => of({ printed: true })),
     };
     fiscalService = {
       issueOrder: vi.fn(() =>
@@ -126,7 +169,6 @@ describe('Pos', () => {
             openSession: vi.fn(),
             supply: vi.fn(),
             withdrawal: vi.fn(),
-            closeSession: vi.fn(),
           },
         },
         { provide: FiscalService, useValue: fiscalService },
@@ -411,5 +453,29 @@ describe('Pos', () => {
     component.setDeliveryMethod('PICKUP');
     expect(component.shippingCost()).toBe(0);
     expect(component.total()).toBe(50);
+  });
+
+  it('opens closed-summary modal with billing KPIs after closing cash session', () => {
+    fixture.detectChanges();
+    component.session.set({
+      id: 'session-1',
+      status: 'OPEN',
+      openingBalance: 100,
+      expectedBalance: 350,
+      openedAt: '2026-12-10T12:00:00.000Z',
+    });
+    component.openModal('close');
+    component.closeForm.controls.countedBalance.setValue(350);
+    component.submitCloseSession();
+    fixture.detectChanges();
+
+    expect(component.session()).toBeNull();
+    expect(component.activeModal()).toBe('closed-summary');
+    const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(html).toContain('Resumo do fechamento de caixa');
+    expect(html).toContain('Faturamento bruto');
+    expect(html).toContain('Faturamento líquido');
+    expect(html).toContain('580,00');
+    expect(html).toContain('567,50');
   });
 });

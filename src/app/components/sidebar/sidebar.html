@@ -54,6 +54,13 @@
       </a>
 
       @if (authService.currentUser()?.role !== 'OPERADOR') {
+      <a routerLink="/sales/products" routerLinkActive="active" class="menu-item">
+        <lucide-icon name="clipboard-list" class="sidebar-icon"></lucide-icon>
+        @if (!isCollapsed()) {
+          <span class="label">Produtos Vendidos</span>
+        }
+      </a>
+
       <a routerLink="/customers" routerLinkActive="active" class="menu-item">
         <lucide-icon name="users" class="sidebar-icon"></lucide-icon>
         @if (!isCollapsed()) {

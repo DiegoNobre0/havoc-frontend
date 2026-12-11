@@ -1126,7 +1126,8 @@ button:focus-visible {
   box-shadow: var(--ui-shadow-lg);
   animation: ui-scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 
-  &:has(.payment-form) {
+  &:has(.payment-form),
+  &:has(.closing-summary-body) {
     width: min(820px, 100%);
   }
 }
@@ -1743,7 +1744,121 @@ button:focus-visible {
   color: var(--ui-text-secondary);
 }
 
+.closing-summary-body {
+  overflow-y: auto;
+  padding: var(--ui-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.closing-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.closing-kpi-card {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  span {
+    font-size: 0.75rem;
+    color: var(--ui-text-secondary);
+  }
+
+  strong {
+    font-size: 1.15rem;
+    color: var(--ui-text-primary);
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: var(--ui-text-muted);
+  }
+
+  &--highlight {
+    border-color: var(--ui-primary);
+    background: linear-gradient(135deg, var(--ui-primary-subtle), var(--ui-surface-2));
+
+    strong {
+      color: var(--ui-primary);
+    }
+  }
+}
+
+.closing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ui-text-secondary);
+  }
+}
+
+.closing-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.closing-methods-grid,
+.history-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+
+  > div {
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--ui-radius-sm);
+    border: 1px solid var(--ui-border-subtle);
+    background: rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+
+    span {
+      font-size: 0.72rem;
+      color: var(--ui-text-secondary);
+    }
+
+    strong {
+      font-size: 0.9rem;
+      color: var(--ui-text-primary);
+    }
+
+    small {
+      font-size: 0.7rem;
+      color: var(--ui-text-muted);
+    }
+  }
+}
+
+.history-summary-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.closing-table-total {
+  font-weight: 700;
+  color: var(--ui-primary);
+}
+
 @media (max-width: 640px) {
+  .closing-kpi-grid,
+  .closing-methods-grid,
+  .history-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .denomination-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

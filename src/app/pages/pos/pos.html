@@ -47,6 +47,15 @@
         }
       </div>
       <div class="session-actions">
+        <button
+          type="button"
+          class="ui-btn ui-btn--secondary ui-btn--sm"
+          [disabled]="printingSessionKey() !== null"
+          (click)="printCashSessionNote(currentSession.id, 'opening')"
+        >
+          <lucide-icon name="printer"></lucide-icon>
+          Nota abertura
+        </button>
         @if (isAdmin()) {
           <button
             type="button"
@@ -815,6 +824,186 @@
               </button>
             </div>
           </form>
+        } @else if (modal === 'closed-summary' && lastClosedSession(); as closed) {
+          <header class="modal-header">
+            <div>
+              <span class="modal-icon"><lucide-icon name="circle-check"></lucide-icon></span>
+              <div>
+                <h2>Resumo do fechamento de caixa</h2>
+                <p>
+                  {{ closed.closedBy?.name || closed.openedBy?.name || 'Operador' }} ·
+                  Abertura: {{ formatDate(closed.openedAt) }}
+                  @if (closed.closedAt) {
+                    · Fechamento: {{ formatDate(closed.closedAt) }}
+                  }
+                </p>
+              </div>
+            </div>
+            <button type="button" (click)="closeModal()" aria-label="Fechar">
+              <lucide-icon name="x"></lucide-icon>
+            </button>
+          </header>
+          <div class="closing-summary-body">
+            @if (!closed.blindClose && closed.salesSummary; as sales) {
+              <div class="closing-kpi-grid">
+                <article class="closing-kpi-card">
+                  <span>Vendas confirmadas</span>
+                  <strong>{{ sales.ordersCount }}</strong>
+                  <small>
+                    {{ sales.itemsCount }} {{ sales.itemsCount === 1 ? 'item' : 'itens' }}
+                    @if (sales.cancelledCount > 0) {
+                      · {{ sales.cancelledCount }} cancelada(s)
+                    }
+                  </small>
+                </article>
+                <article class="closing-kpi-card">
+                  <span>Faturamento bruto</span>
+                  <strong>{{ formatCurrency(sales.grossTotal) }}</strong>
+                  <small>
+                    Subtotal {{ formatCurrency(sales.subtotal) }}
+                    @if (sales.discount > 0) {
+                      · Desc. -{{ formatCurrency(sales.discount) }}
+                    }
+                    @if (sales.shipping > 0) {
+                      · Frete +{{ formatCurrency(sales.shipping) }}
+                    }
+                  </small>
+                </article>
+                <article class="closing-kpi-card">
+                  <span>Taxas de pagamento</span>
+                  <strong>{{ formatCurrency(sales.paymentFees) }}</strong>
+                  <small>Cartão / Pix</small>
+                </article>
+                <article class="closing-kpi-card closing-kpi-card--highlight">
+                  <span>Faturamento líquido</span>
+                  <strong>{{ formatCurrency(sales.netTotal) }}</strong>
+                  <small>Bruto menos taxas</small>
+                </article>
+              </div>
+
+              <section class="closing-section">
+                <h3>Vendas por forma de pagamento</h3>
+                <div class="closing-methods-grid">
+                  <div>
+                    <span>Dinheiro</span>
+                    <strong>{{ formatCurrency(sales.byMethod.cash) }}</strong>
+                    @if (sales.cashChangeTotal > 0) {
+                      <small>Troco dado: {{ formatCurrency(sales.cashChangeTotal) }}</small>
+                    }
+                  </div>
+                  <div>
+                    <span>Pix</span>
+                    <strong>{{ formatCurrency(sales.byMethod.pix) }}</strong>
+                  </div>
+                  <div>
+                    <span>Débito</span>
+                    <strong>{{ formatCurrency(sales.byMethod.debit) }}</strong>
+                  </div>
+                  <div>
+                    <span>Crédito</span>
+                    <strong>{{ formatCurrency(sales.byMethod.credit) }}</strong>
+                  </div>
+                </div>
+              </section>
+            } @else {
+              <div class="blind-notice">
+                <lucide-icon name="shield-alert"></lucide-icon>
+                <span>
+                  Fechamento cego registrado: os valores contados foram salvos para conferência da
+                  administração.
+                </span>
+              </div>
+            }
+
+            <section class="closing-section">
+              <h3>Movimentação da gaveta</h3>
+              <div class="closing-methods-grid">
+                <div>
+                  <span>Saldo inicial</span>
+                  <strong>{{ formatCurrency(closed.openingBalance) }}</strong>
+                </div>
+                <div>
+                  <span>Suprimentos</span>
+                  <strong>+{{ formatCurrency(closed.summary?.supplies ?? 0) }}</strong>
+                </div>
+                <div>
+                  <span>Sangrias</span>
+                  <strong>-{{ formatCurrency(closed.summary?.withdrawals ?? 0) }}</strong>
+                </div>
+                <div>
+                  <span>Dinheiro contado</span>
+                  <strong>{{ formatCurrency(closed.countedBalance ?? 0) }}</strong>
+                </div>
+              </div>
+            </section>
+
+            @if (!closed.blindClose && closed.paymentConference; as conf) {
+              <section class="closing-section">
+                <div class="closing-section-head">
+                  <h3>Conferência por forma de pagamento</h3>
+                  @if (conf.hasDiscrepancy) {
+                    <span class="ui-badge ui-badge--warning">
+                      Divergência: {{ formatCurrency(conf.totalDifference) }}
+                    </span>
+                  } @else {
+                    <span class="ui-badge ui-badge--success">Conferido OK</span>
+                  }
+                </div>
+                <div class="history-table">
+                  <div><span>Forma</span><span>Esperado</span><span>Contado</span><span>Dif.</span></div>
+                  <div>
+                    <span>Dinheiro</span>
+                    <span>{{ formatCurrency(conf.cash.expected) }}</span>
+                    <span>{{ formatCurrency(conf.cash.counted) }}</span>
+                    <span>{{ formatCurrency(conf.cash.difference) }}</span>
+                  </div>
+                  <div>
+                    <span>Pix</span>
+                    <span>{{ formatCurrency(conf.pix.expected) }}</span>
+                    <span>{{ formatCurrency(conf.pix.counted) }}</span>
+                    <span>{{ formatCurrency(conf.pix.difference) }}</span>
+                  </div>
+                  <div>
+                    <span>Débito</span>
+                    <span>{{ formatCurrency(conf.debit.expected) }}</span>
+                    <span>{{ formatCurrency(conf.debit.counted) }}</span>
+                    <span>{{ formatCurrency(conf.debit.difference) }}</span>
+                  </div>
+                  <div>
+                    <span>Crédito</span>
+                    <span>{{ formatCurrency(conf.credit.expected) }}</span>
+                    <span>{{ formatCurrency(conf.credit.counted) }}</span>
+                    <span>{{ formatCurrency(conf.credit.difference) }}</span>
+                  </div>
+                  <div class="closing-table-total">
+                    <span>Total geral</span>
+                    <span>{{ formatCurrency(conf.totalExpected) }}</span>
+                    <span>{{ formatCurrency(conf.totalCounted) }}</span>
+                    <span>{{ formatCurrency(conf.totalDifference) }}</span>
+                  </div>
+                </div>
+              </section>
+            }
+
+            @if (closed.notes) {
+              <p class="history-notes">Obs.: {{ closed.notes }}</p>
+            }
+
+            <div class="modal-actions">
+              <button
+                type="button"
+                class="ui-btn ui-btn--secondary"
+                [disabled]="printingSessionKey() !== null"
+                (click)="printCashSessionNote(closed.id, 'closing')"
+              >
+                <lucide-icon name="printer"></lucide-icon>
+                {{ printingSessionKey() ? 'Enviando...' : 'Imprimir fechamento' }}
+              </button>
+              <button type="button" class="ui-btn ui-btn--primary" (click)="closeModal()">
+                Concluir
+              </button>
+            </div>
+          </div>
         } @else if (modal === 'history') {
           <header class="modal-header">
             <div>
@@ -856,6 +1045,34 @@
                       <span class="ui-badge ui-badge--success">Conferido OK</span>
                     }
                   </div>
+                  @if (s.salesSummary; as sales) {
+                    <div class="history-summary-strip">
+                      <div>
+                        <span>Vendas</span>
+                        <strong>{{ sales.ordersCount }} ({{ sales.itemsCount }} itens)</strong>
+                      </div>
+                      <div>
+                        <span>Faturamento bruto</span>
+                        <strong>{{ formatCurrency(sales.grossTotal) }}</strong>
+                      </div>
+                      <div>
+                        <span>Taxas</span>
+                        <strong>{{ formatCurrency(sales.paymentFees) }}</strong>
+                      </div>
+                      <div>
+                        <span>Faturamento líquido</span>
+                        <strong>{{ formatCurrency(sales.netTotal) }}</strong>
+                      </div>
+                      <div>
+                        <span>Suprimentos</span>
+                        <strong>+{{ formatCurrency(s.summary?.supplies ?? 0) }}</strong>
+                      </div>
+                      <div>
+                        <span>Sangrias</span>
+                        <strong>-{{ formatCurrency(s.summary?.withdrawals ?? 0) }}</strong>
+                      </div>
+                    </div>
+                  }
                   @if (s.paymentConference) {
                     <div class="history-table">
                       <div><span>Forma</span><span>Esperado</span><span>Contado</span><span>Dif.</span></div>
@@ -888,6 +1105,28 @@
                   @if (s.notes) {
                     <p class="history-notes">Obs.: {{ s.notes }}</p>
                   }
+                  <div class="history-actions" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn--secondary ui-btn--sm"
+                      [disabled]="printingSessionKey() !== null"
+                      (click)="printCashSessionNote(s.id, 'opening')"
+                    >
+                      <lucide-icon name="printer"></lucide-icon>
+                      Imprimir abertura
+                    </button>
+                    @if (s.status === 'CLOSED') {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn--primary ui-btn--sm"
+                        [disabled]="printingSessionKey() !== null"
+                        (click)="printCashSessionNote(s.id, 'closing')"
+                      >
+                        <lucide-icon name="printer"></lucide-icon>
+                        Imprimir fechamento
+                      </button>
+                    }
+                  </div>
                 </article>
               }
             }

@@ -1,0 +1,557 @@
+<main class="sales-page">
+  <header class="sales-hero">
+    <div>
+      <span class="sales-hero__eyebrow">
+        <lucide-icon name="clipboard-list"></lucide-icon> Conferência de Vendas
+      </span>
+      <h1>Produtos vendidos</h1>
+      <p>
+        Confira tudo que saiu no PDV e na Loja Online: itens, quantidades, descontos, formas de
+        pagamento, custo e margem.
+      </p>
+    </div>
+    <div class="hero-actions">
+      <button
+        type="button"
+        class="ui-btn ui-btn--secondary"
+        [disabled]="isExporting() || !rows().length"
+        (click)="exportCsv()"
+      >
+        <lucide-icon name="download"></lucide-icon>
+        {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+      </button>
+      <button type="button" class="ui-btn ui-btn--primary" (click)="loadData()">
+        <lucide-icon name="refresh-cw"></lucide-icon>
+        Atualizar
+      </button>
+    </div>
+  </header>
+
+  <section class="summary-grid" aria-label="Resumo das vendas">
+    <article class="summary-card summary-card--total">
+      <span class="summary-card__icon"><lucide-icon name="package"></lucide-icon></span>
+      <div>
+        <span>Unidades vendidas</span>
+        <strong>{{ summary().totalUnits }}</strong>
+        <small>{{ summary().totalOrders }} pedido(s) · {{ summary().distinctProducts }} produto(s)</small>
+      </div>
+    </article>
+    <article class="summary-card summary-card--gold">
+      <span class="summary-card__icon"><lucide-icon name="dollar-sign"></lucide-icon></span>
+      <div>
+        <span>Faturamento total</span>
+        <strong>{{ formatCurrency(summary().ordersTotal) }}</strong>
+        <small>
+          Frete: {{ formatCurrency(summary().ordersShippingTotal) }} · Desc:
+          -{{ formatCurrency(summary().ordersDiscountTotal) }}
+        </small>
+      </div>
+    </article>
+    <article class="summary-card summary-card--success">
+      <span class="summary-card__icon"><lucide-icon name="wallet-cards"></lucide-icon></span>
+      <div>
+        <span>Líquido após taxas</span>
+        <strong>{{ formatCurrency(summary().ordersNetAfterFees) }}</strong>
+        <small>Taxas de pagamento: -{{ formatCurrency(summary().ordersFeesTotal) }}</small>
+      </div>
+    </article>
+    <article class="summary-card summary-card--profit">
+      <span class="summary-card__icon"><lucide-icon name="trending-up"></lucide-icon></span>
+      <div>
+        <span>Lucro bruto estimado</span>
+        <strong>{{ formatCurrency(summary().estimatedProfitTotal) }}</strong>
+        <small>
+          Margem: {{ summary().estimatedMarginPercent.toFixed(1) }}% ({{
+            summary().costCoverageCount
+          }}/{{ summary().totalItemLines }} itens c/ custo)
+        </small>
+      </div>
+    </article>
+  </section>
+
+  <section class="channel-bar" aria-label="Totais por pagamento e canal">
+    <div class="channel-pill">
+      <span>Dinheiro</span>
+      <strong>{{ formatCurrency(summary().byPaymentMethod.CASH) }}</strong>
+    </div>
+    <div class="channel-pill">
+      <span>Pix</span>
+      <strong>{{ formatCurrency(summary().byPaymentMethod.PIX) }}</strong>
+    </div>
+    <div class="channel-pill">
+      <span>Débito</span>
+      <strong>{{ formatCurrency(summary().byPaymentMethod.DEBIT_CARD) }}</strong>
+    </div>
+    <div class="channel-pill">
+      <span>Crédito</span>
+      <strong>{{ formatCurrency(summary().byPaymentMethod.CREDIT_CARD) }}</strong>
+    </div>
+    <div class="channel-pill channel-pill--accent">
+      <span>PDV / Caixa</span>
+      <strong>{{ formatCurrency(summary().byChannel.POS) }}</strong>
+    </div>
+    <div class="channel-pill channel-pill--accent">
+      <span>Loja Online</span>
+      <strong>{{ formatCurrency(summary().byChannel.STOREFRONT) }}</strong>
+    </div>
+  </section>
+
+  <div class="toolbar-row">
+    <div class="view-tabs" role="tablist">
+      <button
+        type="button"
+        class="view-tab"
+        [class.is-active]="viewMode() === 'items'"
+        (click)="setViewMode('items')"
+      >
+        <lucide-icon name="list"></lucide-icon>
+        Extrato por item vendido
+      </button>
+      <button
+        type="button"
+        class="view-tab"
+        [class.is-active]="viewMode() === 'products'"
+        (click)="setViewMode('products')"
+      >
+        <lucide-icon name="package"></lucide-icon>
+        Consolidado por produto
+      </button>
+    </div>
+
+    <div class="quick-ranges">
+      <button
+        type="button"
+        class="range-chip"
+        [class.is-active]="quickRange() === 'today'"
+        (click)="selectQuickRange('today')"
+      >
+        Hoje
+      </button>
+      <button
+        type="button"
+        class="range-chip"
+        [class.is-active]="quickRange() === 'yesterday'"
+        (click)="selectQuickRange('yesterday')"
+      >
+        Ontem
+      </button>
+      <button
+        type="button"
+        class="range-chip"
+        [class.is-active]="quickRange() === 'week'"
+        (click)="selectQuickRange('week')"
+      >
+        7 dias
+      </button>
+      <button
+        type="button"
+        class="range-chip"
+        [class.is-active]="quickRange() === 'month'"
+        (click)="selectQuickRange('month')"
+      >
+        Este mês
+      </button>
+      <button
+        type="button"
+        class="range-chip"
+        [class.is-active]="quickRange() === 'all'"
+        (click)="selectQuickRange('all')"
+      >
+        Tudo
+      </button>
+    </div>
+  </div>
+
+  <form class="filter-panel" [formGroup]="filters" (ngSubmit)="applyFilters()">
+    <label class="filter-field filter-field--search">
+      <span>Busca</span>
+      <div class="input-icon">
+        <lucide-icon name="search"></lucide-icon>
+        <input
+          class="ui-input"
+          formControlName="search"
+          placeholder="Produto, marca, SKU, código de barras, pedido ou cliente"
+        />
+      </div>
+    </label>
+
+    <div class="filter-field">
+      <span>Canal</span>
+      <mat-select class="havoc-mat-select" formControlName="channel" (selectionChange)="applyFilters()">
+        <mat-option value="">Todos</mat-option>
+        <mat-option value="POS">PDV / Caixa</mat-option>
+        <mat-option value="STOREFRONT">Loja Online</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="filter-field">
+      <span>Pagamento</span>
+      <mat-select
+        class="havoc-mat-select"
+        formControlName="paymentMethod"
+        (selectionChange)="applyFilters()"
+      >
+        <mat-option value="">Todos</mat-option>
+        <mat-option value="CASH">Dinheiro</mat-option>
+        <mat-option value="PIX">Pix</mat-option>
+        <mat-option value="DEBIT_CARD">Débito</mat-option>
+        <mat-option value="CREDIT_CARD">Crédito</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="filter-field">
+      <span>Status</span>
+      <mat-select class="havoc-mat-select" formControlName="status" (selectionChange)="applyFilters()">
+        <mat-option value="VALID">Vendas confirmadas</mat-option>
+        <mat-option value="ALL">Todos os status</mat-option>
+        <mat-option value="CONFIRMED">Confirmado</mat-option>
+        <mat-option value="PROCESSING">Em preparo</mat-option>
+        <mat-option value="SHIPPED">Enviado / Pronto</mat-option>
+        <mat-option value="DELIVERED">Entregue</mat-option>
+        <mat-option value="PENDING">Pendente</mat-option>
+        <mat-option value="CANCELLED">Cancelado</mat-option>
+        <mat-option value="REFUNDED">Estornado</mat-option>
+      </mat-select>
+    </div>
+
+    <div class="filter-field">
+      <span>Vendedor</span>
+      <mat-select class="havoc-mat-select" formControlName="sellerId" (selectionChange)="applyFilters()">
+        <mat-option value="">Todos</mat-option>
+        @for (seller of sellers(); track seller.id) {
+          <mat-option [value]="seller.id">{{ seller.name }}</mat-option>
+        }
+      </mat-select>
+    </div>
+
+    <div class="filter-field">
+      <span>De</span>
+      <div class="havoc-date-wrapper">
+        <button
+          type="button"
+          class="havoc-date-trigger"
+          (click)="startPicker.open()"
+          aria-label="Selecionar data inicial"
+        >
+          <lucide-icon name="calendar" class="havoc-date-icon"></lucide-icon>
+          <span class="havoc-date-value" [class.is-placeholder]="!filters.controls.startDate.value">
+            {{ displayDateFilter('startDate') }}
+          </span>
+          <lucide-icon name="chevron-down" class="havoc-date-chevron"></lucide-icon>
+        </button>
+        <mat-form-field class="havoc-date-hidden" aria-hidden="true">
+          <input
+            matInput
+            [matDatepicker]="startPicker"
+            [value]="dateFilterValue('startDate')"
+            (dateChange)="onDateSelected('startDate', $event.value)"
+          />
+          <mat-datepicker #startPicker></mat-datepicker>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <div class="filter-field">
+      <span>Até</span>
+      <div class="havoc-date-wrapper">
+        <button
+          type="button"
+          class="havoc-date-trigger"
+          (click)="endPicker.open()"
+          aria-label="Selecionar data final"
+        >
+          <lucide-icon name="calendar" class="havoc-date-icon"></lucide-icon>
+          <span class="havoc-date-value" [class.is-placeholder]="!filters.controls.endDate.value">
+            {{ displayDateFilter('endDate') }}
+          </span>
+          <lucide-icon name="chevron-down" class="havoc-date-chevron"></lucide-icon>
+        </button>
+        <mat-form-field class="havoc-date-hidden" aria-hidden="true">
+          <input
+            matInput
+            [matDatepicker]="endPicker"
+            [value]="dateFilterValue('endDate')"
+            (dateChange)="onDateSelected('endDate', $event.value)"
+          />
+          <mat-datepicker #endPicker></mat-datepicker>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="ui-btn ui-btn--secondary filter-clear"
+      title="Limpar filtros"
+      (click)="clearFilters()"
+    >
+      <lucide-icon name="filter-x"></lucide-icon>
+      <span>Limpar</span>
+    </button>
+  </form>
+
+  <section class="table-panel">
+    <header class="table-panel__header">
+      <div>
+        <h2>
+          {{
+            viewMode() === 'items'
+              ? 'Extrato detalhado de itens vendidos'
+              : 'Resumo consolidado por produto'
+          }}
+        </h2>
+        <p>{{ totalItems() }} registro(s) encontrado(s)</p>
+      </div>
+      @if (isLoading()) {
+        <span class="loading-label">
+          <lucide-icon name="loader-circle" class="spin"></lucide-icon> Carregando...
+        </span>
+      }
+    </header>
+
+    @if (!isLoading() && rows().length === 0) {
+      <div class="empty-state">
+        <span><lucide-icon name="receipt-text"></lucide-icon></span>
+        <h3>Nenhuma venda encontrada neste recorte</h3>
+        <p>Ajuste os filtros ou selecione outro período acima.</p>
+      </div>
+    } @else if (viewMode() === 'items') {
+      <div class="desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Data / Pedido</th>
+              <th>Produto / SKU</th>
+              <th>Cliente / Operador</th>
+              <th>Pagamento / Canal</th>
+              <th class="align-right">Qtd</th>
+              <th class="align-right">Unitário</th>
+              <th class="align-right">Líquido</th>
+              <th class="align-right">Custo / Lucro</th>
+              <th>Status / Fiscal</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of itemRows(); track row.id) {
+              <tr>
+                <td>
+                  <strong>{{ row.orderCode }}</strong>
+                  <span class="cell-secondary">{{ formatDate(row.soldAt) }}</span>
+                </td>
+                <td>
+                  <strong>{{ row.itemName }}</strong>
+                  <span class="cell-secondary">
+                    {{ row.brand || 'Sem marca' }} · SKU {{ row.sku || '-' }}
+                    @if (row.currentStock !== null) {
+                      · Estoque: {{ row.currentStock }}
+                    }
+                  </span>
+                </td>
+                <td>
+                  <strong>{{ row.customerName }}</strong>
+                  <span class="cell-secondary">
+                    {{ row.customerCpf || row.customerPhone || 'Não informado' }} · Vend:
+                    {{ row.sellerName }}
+                  </span>
+                </td>
+                <td>
+                  <strong>{{ row.paymentSummary }}</strong>
+                  <span class="cell-secondary">
+                    {{ channelLabel(row.channel) }} ·
+                    {{ row.deliveryMethod === 'DELIVERY' ? 'Entrega' : 'Balcão' }}
+                  </span>
+                </td>
+                <td class="align-right value-cell">{{ row.quantity }}</td>
+                <td class="align-right">{{ formatCurrency(row.unitPrice) }}</td>
+                <td class="align-right value-cell">
+                  {{ formatCurrency(row.netRevenue) }}
+                  @if (row.discountAllocated > 0) {
+                    <span class="cell-secondary">Desc: -{{ formatCurrency(row.discountAllocated) }}</span>
+                  }
+                </td>
+                <td class="align-right">
+                  @if (row.profit !== null) {
+                    <strong class="profit-text">{{ formatCurrency(row.profit) }}</strong>
+                    <span class="cell-secondary">
+                      Custo: {{ formatCurrency(row.totalCost) }} ({{ row.marginPercent?.toFixed(1) }}%)
+                    </span>
+                  } @else {
+                    <span class="cell-secondary">Sem custo</span>
+                  }
+                </td>
+                <td>
+                  <span class="status-chip" [attr.data-tone]="statusTone(row.orderStatus)">
+                    {{ statusLabel(row.orderStatus) }}
+                  </span>
+                  <span class="cell-secondary">{{ fiscalLabel(row) }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-list">
+        @for (row of itemRows(); track row.id) {
+          <article class="sale-card">
+            <header>
+              <div>
+                <strong>{{ row.itemName }}</strong>
+                <span>{{ row.orderCode }} · {{ formatDate(row.soldAt) }}</span>
+              </div>
+              <span class="status-chip" [attr.data-tone]="statusTone(row.orderStatus)">
+                {{ statusLabel(row.orderStatus) }}
+              </span>
+            </header>
+            <dl>
+              <div>
+                <dt>Qtd × Unitário</dt>
+                <dd>{{ row.quantity }} × {{ formatCurrency(row.unitPrice) }}</dd>
+              </div>
+              <div>
+                <dt>Líquido</dt>
+                <dd class="amount">{{ formatCurrency(row.netRevenue) }}</dd>
+              </div>
+              <div>
+                <dt>Pagamento / Canal</dt>
+                <dd>{{ row.paymentSummary }} ({{ channelLabel(row.channel) }})</dd>
+              </div>
+              <div>
+                <dt>Cliente / Vendedor</dt>
+                <dd>{{ row.customerName }} · {{ row.sellerName }}</dd>
+              </div>
+              <div>
+                <dt>Custo / Lucro</dt>
+                <dd>
+                  {{
+                    row.profit !== null
+                      ? formatCurrency(row.profit) + ' (' + row.marginPercent?.toFixed(1) + '%)'
+                      : 'Sem custo'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>NFC-e</dt>
+                <dd>{{ fiscalLabel(row) }}</dd>
+              </div>
+            </dl>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="desktop-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Produto / Kit</th>
+              <th>SKU / Código de Barras</th>
+              <th>Categoria</th>
+              <th class="align-right">Estoque Atual</th>
+              <th class="align-right">Pedidos</th>
+              <th class="align-right">Qtd Vendida</th>
+              <th class="align-right">Preço Médio</th>
+              <th class="align-right">Receita Líquida</th>
+              <th class="align-right">Custo / Lucro</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (prod of productRows(); track prod.key) {
+              <tr>
+                <td>
+                  <strong>{{ prod.name }}</strong>
+                  <span class="cell-secondary">{{ prod.brand || 'Sem marca' }}</span>
+                </td>
+                <td>
+                  <strong>{{ prod.sku || '-' }}</strong>
+                  <span class="cell-secondary">{{ prod.barcode || 'Sem código' }}</span>
+                </td>
+                <td>{{ prod.category || '-' }}</td>
+                <td class="align-right">{{ prod.currentStock ?? '-' }}</td>
+                <td class="align-right">{{ prod.ordersCount }}</td>
+                <td class="align-right value-cell">{{ prod.unitsSold }}</td>
+                <td class="align-right">{{ formatCurrency(prod.avgUnitPrice) }}</td>
+                <td class="align-right value-cell">
+                  {{ formatCurrency(prod.netRevenue) }}
+                  @if (prod.discountAllocated > 0) {
+                    <span class="cell-secondary">Desc: -{{ formatCurrency(prod.discountAllocated) }}</span>
+                  }
+                </td>
+                <td class="align-right">
+                  @if (prod.profit !== null) {
+                    <strong class="profit-text">{{ formatCurrency(prod.profit) }}</strong>
+                    <span class="cell-secondary">
+                      Custo: {{ formatCurrency(prod.totalCost) }} ({{ prod.marginPercent?.toFixed(1) }}%)
+                    </span>
+                  } @else {
+                    <span class="cell-secondary">Sem custo</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mobile-list">
+        @for (prod of productRows(); track prod.key) {
+          <article class="sale-card">
+            <header>
+              <div>
+                <strong>{{ prod.name }}</strong>
+                <span>{{ prod.brand || 'Sem marca' }} · SKU {{ prod.sku || '-' }}</span>
+              </div>
+              <span class="value-cell">{{ prod.unitsSold }} unid.</span>
+            </header>
+            <dl>
+              <div>
+                <dt>Receita Líquida</dt>
+                <dd class="amount">{{ formatCurrency(prod.netRevenue) }}</dd>
+              </div>
+              <div>
+                <dt>Pedidos</dt>
+                <dd>{{ prod.ordersCount }}</dd>
+              </div>
+              <div>
+                <dt>Estoque Atual</dt>
+                <dd>{{ prod.currentStock ?? '-' }}</dd>
+              </div>
+              <div>
+                <dt>Lucro / Margem</dt>
+                <dd>
+                  {{
+                    prod.profit !== null
+                      ? formatCurrency(prod.profit) + ' (' + prod.marginPercent?.toFixed(1) + '%)'
+                      : 'Sem custo'
+                  }}
+                </dd>
+              </div>
+            </dl>
+          </article>
+        }
+      </div>
+    }
+
+    @if (totalPages() > 1) {
+      <footer class="pagination">
+        <span>Página {{ currentPage() }} de {{ totalPages() }}</span>
+        <div>
+          <button
+            type="button"
+            class="ui-btn ui-btn--secondary ui-btn--sm"
+            [disabled]="currentPage() <= 1"
+            (click)="goToPage(currentPage() - 1)"
+          >
+            <lucide-icon name="chevron-left"></lucide-icon> Anterior
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn--secondary ui-btn--sm"
+            [disabled]="currentPage() >= totalPages()"
+            (click)="goToPage(currentPage() + 1)"
+          >
+            Próxima <lucide-icon name="chevron-right"></lucide-icon>
+          </button>
+        </div>
+      </footer>
+    }
+  </section>
+</main>

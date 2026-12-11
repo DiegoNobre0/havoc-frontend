@@ -109,6 +109,14 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/orders/orders').then((m) => m.Orders),
       },
       {
+        path: 'sales/products',
+        title: 'Havoc | Produtos Vendidos',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./pages/sold-products/sold-products').then((m) => m.SoldProducts),
+      },
+      {
         path: 'customers',
         title: 'Havoc | Clientes',
         loadComponent: () => import('./pages/customers/customers').then((m) => m.Customers),

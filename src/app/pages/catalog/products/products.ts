@@ -459,6 +459,11 @@ export class Products implements OnInit, OnDestroy {
     }
     this.updateInitialBatchValidators();
     this.isModalOpen.set(true);
+    if (!product && typeof document !== 'undefined') {
+      setTimeout(() => {
+        document.querySelector<HTMLInputElement>('[formControlName="barcode"]')?.focus();
+      }, 50);
+    }
   }
 
   closeModal() {
@@ -964,12 +969,34 @@ export class Products implements OnInit, OnDestroy {
         }
 
         if (res.product.suggestedCategoryName && current.category_ids.length === 0) {
-          const normalizedTarget = res.product.suggestedCategoryName.trim().toLowerCase();
+          const normalizeCategoryName = (value: string) =>
+            value
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .trim()
+              .toLowerCase();
+          const normalizedTarget = normalizeCategoryName(res.product.suggestedCategoryName);
           const matchedCategory = this.categories().find(
-            (cat) => cat.name.trim().toLowerCase() === normalizedTarget,
+            (cat) => normalizeCategoryName(cat.name) === normalizedTarget,
           );
           if (matchedCategory) {
-            patch['category_ids'] = [matchedCategory.id];
+            const selectedIds = [matchedCategory.id];
+            const wheySubtypes = new Set([
+              'whey concentrado',
+              'whey isolado',
+              'whey hidrolisado',
+              'whey 3w / blend',
+              'whey sem lactose',
+            ]);
+            if (wheySubtypes.has(normalizedTarget)) {
+              const parentWhey = this.categories().find(
+                (cat) => normalizeCategoryName(cat.name) === 'whey protein',
+              );
+              if (parentWhey && !selectedIds.includes(parentWhey.id)) {
+                selectedIds.push(parentWhey.id);
+              }
+            }
+            patch['category_ids'] = selectedIds;
             this.suggestedCategoryName.set(null);
           } else {
             this.suggestedCategoryName.set(res.product.suggestedCategoryName);

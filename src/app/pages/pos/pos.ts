@@ -83,7 +83,15 @@ export interface PosCartItem {
   sku?: string | null;
 }
 
-type PosModal = 'open' | 'supply' | 'withdrawal' | 'close' | 'payment' | 'history' | null;
+type PosModal =
+  | 'open'
+  | 'supply'
+  | 'withdrawal'
+  | 'close'
+  | 'closed-summary'
+  | 'payment'
+  | 'history'
+  | null;
 
 type PaymentForm = FormGroup<{
   method: FormControl<PosPaymentMethod>;
@@ -123,6 +131,7 @@ export class Pos implements OnInit, OnDestroy {
   private readonly refreshCatalog$ = new Subject<void>();
 
   readonly session = signal<PosSession | null>(null);
+  readonly lastClosedSession = signal<PosSession | null>(null);
   readonly cart = signal<PosCartItem[]>([]);
   readonly searchResults = signal<CatalogProduct[]>([]);
   readonly kits = signal<PosKit[]>([]);
@@ -170,6 +179,7 @@ export class Pos implements OnInit, OnDestroy {
   readonly showBillCounter = signal(true);
   readonly sessionsHistory = signal<PosSession[]>([]);
   readonly isLoadingHistory = signal(false);
+  readonly printingSessionKey = signal<string | null>(null);
   readonly paymentMethods: Array<{ value: PosPaymentMethod; label: string }> = [
     { value: 'CASH', label: 'Dinheiro' },
     { value: 'PIX', label: 'Pix' },
@@ -699,6 +709,26 @@ export class Pos implements OnInit, OnDestroy {
     });
   }
 
+  printCashSessionNote(sessionId: string, kind: 'opening' | 'closing'): void {
+    const key = `${sessionId}:${kind}`;
+    if (this.printingSessionKey()) return;
+    this.printingSessionKey.set(key);
+    this.posService.printSession(sessionId, kind).subscribe({
+      next: () => {
+        this.printingSessionKey.set(null);
+        this.showSuccess(
+          kind === 'opening'
+            ? 'Nota de abertura de caixa enviada para a impressora.'
+            : 'Nota de fechamento de caixa enviada para a impressora.',
+        );
+      },
+      error: (err) => {
+        this.printingSessionKey.set(null);
+        this.showError(this.errorMessage(err, 'Não foi possível enviar a nota de caixa.'));
+      },
+    });
+  }
+
   submitCloseSession(): void {
     const session = this.session();
     if (!session || this.closeForm.invalid) {
@@ -719,11 +749,12 @@ export class Pos implements OnInit, OnDestroy {
         ...(value.notes.trim() ? { notes: value.notes.trim() } : {}),
       })
       .subscribe({
-        next: () => {
+        next: (closedSession) => {
           this.isSubmitting.set(false);
-          this.activeModal.set(null);
           this.session.set(null);
           this.clearCart();
+          this.lastClosedSession.set(closedSession);
+          this.activeModal.set('closed-summary');
           this.showSuccess('Caixa fechado com sucesso.');
         },
         error: (error) => {

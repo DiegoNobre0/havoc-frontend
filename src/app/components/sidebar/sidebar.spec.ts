@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import {
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -33,6 +34,7 @@ describe('Sidebar', () => {
         LucideAngularModule.pick({
           ChevronDown,
           ChevronRight,
+          ClipboardList,
           FileText,
           LayoutDashboard,
           LogOut,

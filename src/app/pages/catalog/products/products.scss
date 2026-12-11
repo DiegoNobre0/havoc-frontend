@@ -666,6 +666,38 @@
   grid-column: 1 / -1;
 }
 
+.admin-nutrition-preview {
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--ui-radius-sm, 6px);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+
+    th,
+    td {
+      padding: 6px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--ui-text-secondary);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    td:last-child,
+    th:last-child {
+      text-align: right;
+    }
+  }
+}
+
 .barcode-loading-banner {
   display: flex;
   align-items: center;

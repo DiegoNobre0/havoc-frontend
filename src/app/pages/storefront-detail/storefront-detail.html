@@ -224,7 +224,17 @@
                 <summary>
                   <span><lucide-icon name="clipboard-list"></lucide-icon> TABELA NUTRICIONAL</span>
                   @if (facts.servingSize) {
-                    <small>Porção de {{ facts.servingSize }}</small>
+                    <small>
+                      {{
+                        facts.servingSize.toLowerCase().includes('porç') ||
+                        facts.servingSize.toLowerCase().includes('porc')
+                          ? facts.servingSize
+                          : 'Porção de ' + facts.servingSize
+                      }}
+                      @if (facts.servingsPerContainer) {
+                        · Rende: {{ facts.servingsPerContainer }}
+                      }
+                    </small>
                   }
                 </summary>
                 <div class="fact-accordion__body">

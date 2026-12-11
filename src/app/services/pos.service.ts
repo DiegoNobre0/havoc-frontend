@@ -44,6 +44,25 @@ export interface PaymentConferenceSummary {
   blindClose: boolean;
 }
 
+export interface PosSessionSalesSummary {
+  ordersCount: number;
+  cancelledCount: number;
+  itemsCount: number;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  grossTotal: number;
+  paymentFees: number;
+  netTotal: number;
+  cashChangeTotal: number;
+  byMethod: {
+    cash: number;
+    pix: number;
+    debit: number;
+    credit: number;
+  };
+}
+
 export interface PosSession {
   id: string;
   status: 'OPEN' | 'CLOSED';
@@ -62,6 +81,7 @@ export interface PosSession {
   operator?: { id?: string; name: string } | null;
   operatorName?: string | null;
   summary?: PosSessionSummary;
+  salesSummary?: PosSessionSalesSummary | null;
 }
 
 export interface PosSessionsPage {
@@ -162,5 +182,11 @@ export class PosService {
   createSale(data: CreatePosSaleRequest, idempotencyKey: string): Observable<PosSaleResponse> {
     const headers = new HttpHeaders().set('Idempotency-Key', idempotencyKey);
     return this.http.post<PosSaleResponse>(`${this.apiUrl}/sales`, data, { headers });
+  }
+
+  printSession(sessionId: string, kind: 'opening' | 'closing'): Observable<{ printed: boolean }> {
+    return this.http.post<{ printed: boolean }>(`${this.apiUrl}/session/${sessionId}/print`, {
+      kind,
+    });
   }
 }
